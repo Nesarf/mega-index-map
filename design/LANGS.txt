@@ -21,8 +21,8 @@ What this file answers
 Measured accounts (2026-12-03)
 --------------------------------------------------------------------------------
 
-  JS (lib/*.js)             2 files    6,433 lines    the plugin body
-  JS (scripts/*.mjs)        7 files    2,021 lines    the invariant checkers
+  JS (lib/*.js)             2 files    7,202 lines    the plugin body
+  JS (scripts/*.mjs)        7 files    2,035 lines    the invariant checkers
   JSON (templates/)        10 files                   PLAN skeletons, judged
   JSON (design/PLAN.json)   1 file                     15 goals
   Markdown                  11 files                   README x2, ISOLATION, SKILL,
@@ -33,6 +33,13 @@ Measured accounts (2026-12-03)
   Two implementations, both JavaScript: lib/index.js (one core per tool family)
   and lib/project-map.js (the dependency graph and the five-section plan reader).
   The scripts are judges, not shipped code.
+
+  A note on the same-day drift: the first version of this account was written earlier on
+  2026-12-03, and the plugin then grew by roughly 770 lines in lib/ for two features of its own -
+  library_langs (the catalogue of what this machine can build in) and the project assessment that
+  reads it. The numbers above are the second reading. Nothing else moved: the zero in the
+  middle-weight row is still a decision rather than a gap, and the ASCII invariant still says why
+  this file is in English.
 
 Where the three layers land here
 --------------------------------------------------------------------------------
