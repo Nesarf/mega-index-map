@@ -17,7 +17,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SKIP_DIRS = new Set(["node_modules", ".git"]);
 // A local, machine-only declaration is not shipped content (see ISOLATION.md), so it is not scanned.
-const SKIP_FILES = new Set([".isolation.local.json"]);
+// DRIVES.md joins it for the same reason at a larger scale: it is this machine's own index of what
+// sits on C, D, E, F and G - which drive is which, how many files, where the toolchains and the six
+// projects are. That describes one person's disks, so it is local-only by construction (gitignored,
+// never pushed) and it is not held to the English-only rule either: that rule is about shipped prose,
+// and this file never ships.
+const SKIP_FILES = new Set([".isolation.local.json", "DRIVES.md"]);
 const ALLOWED_FILE = path.join(ROOT, "lib", "index.js");
 const LOCALIZED_DOC = path.join(ROOT, "README.zh-CN.md");
 const isHan = (c) => /\p{Script=Han}/u.test(c);
