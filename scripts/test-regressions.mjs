@@ -282,6 +282,29 @@ try {
   assert.ok(badSections.plan.missing.some((m) => m.kind === "structure" && m.path === "gone-dir/"),
     "a structure entry that is not there is reported");
 
+  // The languagePlan block: a root that is not there is a broken record, and the block is carried through
+  // as written. The declared language is deliberately NOT judged by the reader - a project can honestly be
+  // mid-migration - so that finding belongs to op=map's assessment, and it is asserted further down.
+  const languagePlanFixture = (core, extra) => JSON.stringify({
+    title: "fixture",
+    sections: ["units", "plan"],
+    goals: [{ id: "only", title: "a goal", scope: "task", status: "done", parent: null, after: [], touches: ["README.md"], verifiedBy: ["scripts/selfcheck.mjs"] }],
+    languagePlan: Object.assign({ core }, extra || {}),
+  });
+  fs.writeFileSync(path.join(templateHome, "design", "PLAN.json"),
+    languagePlanFixture({ language: "js", root: "gone-core/", why: "w" }, { specialised: [{ language: "asm", root: "src/", why: "w" }] }), "utf8");
+  const badLanguagePlan = await call("library_project", { op: "plan", root: templateHome });
+  assert.deepEqual(badLanguagePlan.plan.missing.filter((m) => m.kind === "languagePlan").map((m) => m.path),
+    ["gone-core/ (core.root)"], "a languagePlan root that is not there is reported, and only that one");
+  assert.equal(badLanguagePlan.plan.languagePlan.core.language, "js", "the languagePlan block is carried through as written");
+
+  fs.writeFileSync(path.join(templateHome, "design", "PLAN.json"),
+    languagePlanFixture({ language: "rust", root: "src/", why: "w" }), "utf8");
+  const drifted = await call("library_project", { op: "map", root: templateHome, limit: 500 });
+  assert.equal(drifted.assessment.verdict, "thin", "one goal naming a judge is a thin plan");
+  assert.ok(drifted.assessment.because.some((b) => b.includes("languagePlan.core says rust")),
+    "a declared core that is not the language carrying the lines is reported by op=map");
+
   // The full five-section shape reads back with every block carried through.
   fs.writeFileSync(path.join(templateHome, "design", "PLAN.json"), JSON.stringify({
     title: "fixture",
