@@ -1,0 +1,110 @@
+The languages of mega-index-map: one layer, because the host chooses the other two
+================================================================================
+
+What this file answers
+--------------------------------------------------------------------------------
+
+  The three-layer policy (a middle-weight language for core construction, a light
+  language for scaffolding, a specialised language for the jobs only it can do) is
+  defined in the hmyr repository's design/LANGS.txt and applied to Yunooka and
+  Hiren in the Yunooka repository's same file. This is the fourth such record, and
+  the question is different again: this plugin cannot pick its language, because
+  it runs inside the DeepSeek Harness host process.
+
+  This file is in English because the repository's own ASCII invariant is one of
+  its tested claims (scripts/check-ascii.mjs walks every text file and allows
+  non-ASCII in exactly two places: the SENSITIVE_PATTERNS region of lib/index.js
+  and README.zh-CN.md). A Chinese design note here would turn a green check red,
+  and the check is right to be strict: a plugin that ships to a host with an
+  English prompt surface should not quietly grow a second prose language.
+
+Measured accounts (2026-12-03)
+--------------------------------------------------------------------------------
+
+  JS (lib/*.js)             2 files    6,433 lines    the plugin body
+  JS (scripts/*.mjs)        7 files    2,021 lines    the invariant checkers
+  JSON (templates/)        10 files                   PLAN skeletons, judged
+  JSON (design/PLAN.json)   1 file                     15 goals
+  Markdown                  11 files                   README x2, ISOLATION, SKILL,
+                                                      templates/README
+  Middle-weight (.c/.cpp/.rs/.java/.cs/.ts)   0 files
+  Specialised (.asm/.s/.ld)                   0 files
+
+  Two implementations, both JavaScript: lib/index.js (one core per tool family)
+  and lib/project-map.js (the dependency graph and the five-section plan reader).
+  The scripts are judges, not shipped code.
+
+Where the three layers land here
+--------------------------------------------------------------------------------
+
+  One, middle-weight: none, and the zero is a decision rather than a gap
+
+    The plugin runs in the host's Node process. Reaching for a compiled language
+    would add a build step and a per-platform binary to distribute, and would buy
+    nothing this plugin needs: it walks directories, hashes files, reads JSON and
+    answers through the host's own tool surface. There is no numeric kernel, no
+    byte-level format work and no concurrency worth a thread pool here -- the
+    things that make KID's Rust core worth its cost are all absent.
+
+    The test for this paragraph is not "would Rust be faster". It is "is there a
+    claim that can only be made in another language". There is none today.
+
+  Two, light: all of it, and the split between body and judge is the point
+
+    lib/ is the plugin; scripts/ is the invariant chain. Four checkers plus a
+    five-stage self-check, and scripts/test-regressions.mjs joined the chain on
+    2026-11-17 after it turned out it had never been part of npm run check --
+    four assertions had been broken by an earlier change and nothing said so
+    until the suite was run by hand. That is the same failure this project keeps
+    finding elsewhere: a judge that is not reached is not a judge.
+
+  Three, specialised: none
+
+    No boot, no firmware, no linker scripts. This plugin runs where an operating
+    system already exists.
+
+The claim this file makes, and where it is held
+--------------------------------------------------------------------------------
+
+  One claim, and it is about shape:
+
+    The plugin body and the invariant chain live in different directories, and
+    both are JavaScript.
+
+  A second claim follows from the first and is worth stating because it is the
+  one that would change: if a declared tool surface ever needs a native
+  dependency, this file gains a middle-weight section with a named reason, the
+  way KID's design/LANGS.txt has one.
+
+  Neither claim is asserted by a script of its own. The invariant chain holds the
+  parts that matter more directly: check-ascii fixes the prose language,
+  check-portability refuses platform assumptions, check-consistency holds the
+  format count against three documents, check-isolation fixes the write boundary.
+  A separate language counter here would be a fourth judge on a repository with
+  two source directories, and the cost of keeping it right would exceed what it
+  protects.
+
+  What that means honestly: this file is prose, not a red-able claim, and a later
+  round should not mistake it for one. The red-able parts of this plugin's
+  language story are the four checkers above.
+
+Relation to the other records
+--------------------------------------------------------------------------------
+
+  hmyr      three independent machines over one input; the judge is source-level
+  Yunooka   all three layers present; the judge is behavioural (serial output)
+  KID       one core, two implementations, one judge; judged at byte level and
+            at intent level
+  Hiren     a specification layer with one 15-line example; no language chosen
+  this one  one layer, because the host chooses the other two
+
+  The five sentences differ, and each one is answering the question that its own
+  repository actually has. Applying any one of them to another repository would
+  produce a wrong action: a language counter for this plugin, a C++ core for
+  Hiren, a Rust migration for Yunooka's stage2.
+
+This file will drift too
+--------------------------------------------------------------------------------
+
+  Written against the disk on 2026-12-03. Before changing a number, count the
+  files again; before adding a claim, ask whether it can fail.
