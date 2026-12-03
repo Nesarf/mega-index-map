@@ -210,7 +210,7 @@ function scanAscii(value, where, key = null) {
 function smoke() {
   if (!tools) return { skipped: unavailable };
   const call = async (name, args) => tools.get(name).execute(args || {});
-  const need = ["library_record", "library_index", "library_query", "library_detect", "library_sniff", "library_format", "library_decrypt", "library_export", "library_encoding", "library_adb"];
+  const need = ["library_record", "library_index", "library_query", "library_detect", "library_langs", "library_sniff", "library_format", "library_decrypt", "library_export", "library_encoding", "library_adb"];
   const missing = need.filter((n) => !tools.has(n));
   check("PORTABILITY", "smoke", `${need.length} tools registered`, missing.length === 0, missing.join(", "));
   const libSection = sections.find((s) => s && s.name === "tool:library-first");
@@ -251,6 +251,21 @@ function smoke() {
     check("ENCODING", "smoke", "unknown extension reaches the no-signature fallback", mystery.detected === false && typeof mystery.note === "string", JSON.stringify({ detected: mystery.detected, note: mystery.note }));
     const bomName = await call("library_sniff", { path: path.join(UNICODE_DIR, "bom\u3042\u308a.txt") });
     check("PORTABILITY", "smoke", "unicode + space path handled", bomName.ok === true && bomName.kind === "text", JSON.stringify({ ok: bomName.ok, kind: bomName.kind }));
+
+    // library_langs answers a question library_detect cannot: whether a language is usable end to end
+    // rather than whether one binary sits on PATH. These assertions are about the shape of that answer,
+    // not about which languages this machine has - a judge tied to one machine's install list would fail
+    // on every other machine and teach nobody anything.
+    const langs = await call("library_langs", {});
+    check("PORTABILITY", "smoke", "the language scan answers with a summary and a catalogue count", langs.ok === true && typeof langs.summary === "string" && langs.catalogued > 50, JSON.stringify({ catalogued: langs.catalogued, ready: langs.ready }));
+    check("PORTABILITY", "smoke", "ready rows miss no essential role, partial rows name the one they miss", langs.languages.every((r) => (r.status === "ready" ? r.missingRoles.length === 0 : r.status === "partial" ? r.missingRoles.length > 0 : true)), JSON.stringify(langs.languages.filter((r) => r.status !== "ready").slice(0, 3)));
+    check("PORTABILITY", "smoke", "the shown rows agree with the available count", langs.languages.length === langs.available, JSON.stringify({ shown: langs.languages.length, available: langs.available }));
+    const langsList = await call("library_langs", { op: "list" });
+    check("PORTABILITY", "smoke", "op=list shows the whole catalogue without resolving it", langsList.ok === true && langsList.catalogued === langs.catalogued && langsList.languages.length === langs.catalogued, JSON.stringify({ list: langsList.languages.length }));
+    const oneLang = await call("library_langs", { language: "c", only: "all" });
+    check("PORTABILITY", "smoke", "language=<id> narrows the answer to one row", oneLang.ok === true && oneLang.languages.length === 1 && oneLang.languages[0].id === "c", JSON.stringify(oneLang.languages.map((r) => r.id)));
+    const langsAll = await call("library_langs", { only: "all" });
+    check("PORTABILITY", "smoke", "only=all returns every catalogued language", langsAll.languages.length === langs.catalogued, JSON.stringify({ all: langsAll.languages.length, catalogued: langs.catalogued }));
 
     const fmt = await call("library_format", { op: "list" });
     check("PORTABILITY", "smoke", "format library lists built-ins", fmt.ok === true && fmt.builtin.signatures > 0, JSON.stringify(fmt.builtin));
@@ -902,7 +917,7 @@ async function traversal() {
 
   // Every tool must answer something structured, even with a hostile or empty argument set.
   const hostile = [
-    ["library_query", {}], ["library_index", {}], ["library_detect", { op: "list" }], ["library_sniff", {}],
+    ["library_query", {}], ["library_index", {}], ["library_detect", { op: "list" }], ["library_langs", {}], ["library_langs", { op: "list" }], ["library_sniff", {}],
     ["library_format", { op: "list" }], ["library_format", { op: "deps", dir: DIR, maxFiles: 50 }],
     ["library_encoding", {}], ["library_adb", { action: "devices" }], ["library_export", { format: "ndjson" }],
   ];

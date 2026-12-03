@@ -6,7 +6,7 @@ whenToUse: When a task mentions something that may already be recorded (a path, 
 
 # mega-index (cross-workspace interop Library)
 
-Works with the `mega-index-map` plugin, which keeps a cross-workspace object library at `$DSH_HOME/library` and registers ten tools.
+Works with the `mega-index-map` plugin, which keeps a cross-workspace object library at `$DSH_HOME/library` and registers thirteen tools.
 
 **Ask the Library before you scan.** These tools exist so a question already answered does not cost a
 filesystem walk: `library_query` first for anything that may have been recorded, `library_detect op=list`
@@ -20,6 +20,7 @@ prepends this same advice to each session (wording replaceable at `$DSH_HOME/meg
 - `library_index` - `op=rebuild` dedupes/sorts and reports conflicts; `op=audit dir=<path>` reconciles a directory with the Library in both directions, read-only; `op=index dir=<path> confirm=true` registers the missing entries (drive roots refused); `op=verify` recomputes each recorded file's sha256 and reports unchanged/changed/gone/never-fingerprinted/unreadable, read-only unless `confirm=true` records the observed fingerprints (`after=<id>` cursor, time budget); `op=status` is the read-only whole-library summary (counts, sensitivity split, fingerprint coverage, integrity, last disk-side findings from the log); `op=review id=<id> decision=clear|revoke reason=<why>` is the per-object sensitivity review, logged and marked on the object; `op=prune what=dead confirm=true` removes records whose path is gone
 - `library_query` - search (keyword/type/tags, cursor pagination)
 - `library_detect` - scan and register this machine's tools/environments; `list`/`add`/`remove`/`propose` manage a local candidate pack (built-ins always win; `propose` only suggests)
+- `library_langs` - which languages this machine can build in, by toolchain role: `op=scan` answers ready/partial/absent against `PATH`, `op=list` shows the catalogue without touching the disk. A `partial` row is the useful one - present but not usable ("gradle is here, the Groovy runtime is not"). **Call it before choosing a language, not after**: a hundred languages are catalogued, so "this machine cannot build that" becomes a checked answer instead of an assumption, and reaching for the language you already know stops being a default
 - `library_sniff` - identify a file by its header bytes (108 signatures); `dir` mode sweeps a directory
 - `library_format` - extend this machine's format library: `scan` `learn` `add` `remove` `deps` `draft` `report` `deliver` `unseal` (local pack at `$DSH_HOME/library/formats.local.json`; built-ins always win, conflicts refused unless `confirm:true`)
 - `library_decrypt` - read back an isolated sensitive object on request

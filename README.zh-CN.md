@@ -48,6 +48,14 @@ dsh plugin --profile web update mega-index-map
   变动的目录则从磁盘上取「最新安装的那个」。放在自选位置的工具用 `add` 写进本机候选包，`propose` 可以从某个
   目录推荐条目；不存在的路径会被跳过。每条已存在的结果还带 `declared`：文件自己对自己的声明（产品名／版本／
   厂商，来自它自己的版本资源，纯静态读取——绝不执行该工具）
+- `library_langs` - 本机真正能用哪些语言写程序，以及每种缺了哪一件。单位是「语言」，行是它的工具链角色
+  （compiler、interpreter、runtime、build、package、formatter、linter、LSP、test）—— 有编译器没有构建系统不算
+  工具链，而只有语言服务器的安装程度，刚好够让搜索以为有、又不够编出东西来。目录里收了一百种语言；
+  `op=scan` 把每种语言的必需角色对着 `PATH` 解析，回答 ready、partial、absent —— **partial 那一行才是有用的**，
+  它说的是「gradle 在，但 Groovy 运行时不在这里」。`op=list` 只看目录不碰盘，`language=<id>` 只问一种，
+  `only=all` 把没有的也列出来。全程不执行任何东西：版本只在文件名本身带着时才记；`PATH` 只读一次建名字索引，
+  所以整个答案的成本是每个 `PATH` 目录一次列举。**选语言之前调它**：它存在，是因为一个会写 JavaScript 的 agent
+  会把一切都用 JavaScript 写——不是因为它决定过，而是因为它从没问过这里还有什么
 - `library_sniff` - 按文件头魔数判定真实类型（108 条签名），与扩展名无关
 - `library_format` - 扩充本机的格式库：`list` `scan` `learn` `add` `remove` `deps` `draft` `report` `deliver` `unseal`
 - `library_decrypt` - 按需读回被隔离的敏感对象

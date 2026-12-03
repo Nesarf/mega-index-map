@@ -1,0 +1,56 @@
+{
+  "title": "project-name: one line on what this repository is",
+  "sections": [
+    "units",
+    "plan",
+    "environment"
+  ],
+  "goals": [
+    {
+      "id": "root",
+      "title": "What the whole repository is for, in one sentence",
+      "scope": "project",
+      "status": "active",
+      "parent": null,
+      "after": [],
+      "source": "README.md",
+      "notes": "The root of the plan. A plan that also records what it is written in - the languagePlan block below - can be asked whether that decision still matches the disk; the answer comes from library_project op=map, which counts the lines each language actually carries. Naming a language in a plan is a decision; the map is what keeps it honest.",
+      "touches": [
+        "src/index.js",
+        "README.md"
+      ],
+      "verifiedBy": [
+        "scripts/selfcheck.mjs"
+      ]
+    }
+  ],
+  "languagePlan": {
+    "core": {
+      "language": "js",
+      "root": "src/",
+      "why": "the reference implementation: this is where the semantics live, so this is the layer a second machine would have to agree with"
+    },
+    "scaffold": {
+      "language": "js",
+      "root": "tests/",
+      "why": "the judge. Same language as the core because it checks answers rather than the runtime, and the light layer belongs wherever a judgement can be written fastest"
+    },
+    "specialised": [],
+    "rejected": [
+      {
+        "language": "rust",
+        "why": "not a preference against it: nothing here is compute-bound, so a compiled core would add a build step and buy nothing. Revisit when a directory appears whose work is dominated by bytes or arithmetic"
+      }
+    ],
+    "note": "A decision, not a description. The three layers are core (what the project is), scaffold (what judges it) and specialised (what only another language can do). A `rejected` entry is worth more than a missing one: it records that the question was asked."
+  },
+  "environment": {
+    "tools": [
+      "node"
+    ],
+    "runtimes": [
+      "node >= 20"
+    ],
+    "borrowed": []
+  }
+}

@@ -270,6 +270,48 @@
       "verifiedBy": [
         "scripts/test-regressions.mjs"
       ]
+    },
+    {
+      "id": "language-catalogue",
+      "title": "library_langs: which languages this machine can build in, and which piece of each is missing",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [],
+      "source": "README.md, Tools: library_langs",
+      "notes": "The catalogue is a hundred languages, each carrying its toolchain roles and marking the essential ones - a language with a compiler and no build system is not a toolchain, and a language server alone is installed far enough to confuse a search and not far enough to build with. The scan resolves names through one PATH index rather than a stat per candidate, which is what makes a catalogue this size cheap enough to call before writing code; nothing is executed, so a version appears only when the file name carries one. Expected shape on this machine: ready rows for the languages actually installed, partial rows for the informative ones (gradle present without a Groovy runtime), absent for the rest. The habit it exists to break is named in the tool itself: an agent that knows JavaScript writes JavaScript everywhere - not because it decided to, but because it never asked.",
+      "touches": [
+        "lib/index.js",
+        "README.md",
+        "README.zh-CN.md",
+        "skills/mega-index/SKILL.md"
+      ],
+      "verifiedBy": [
+        "scripts/selfcheck.mjs"
+      ]
+    },
+    {
+      "id": "project-assessment",
+      "title": "op=map says what shape the project is in, and derives the language plan from the lines",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "project",
+        "language-catalogue"
+      ],
+      "source": "templates/PLAN.languages.json",
+      "notes": "op=map and op=plan report a verdict on the shape of a project - blank, thin, developing, tracked - with the facts that produced it, so a disagreement can be made against a fact rather than a mood. op=map also derives a language plan from the lines each language actually carries (files would let a hundred helpers outvote the core), names one compiled candidate only when a scripted core above 20k lines has a heavy directory under it, and checks every candidate against library_langs so it never recommends something this machine cannot build. The sixth block of a PLAN.json, languagePlan, records that decision as core/scaffold/specialised/rejected and is read through as written; op=map is what holds it against the disk. languagePlan is deliberately not one of the five sections: the five classify what a map is, this one records a decision.",
+      "touches": [
+        "lib/project-map.js",
+        "lib/index.js",
+        "templates/PLAN.languages.json",
+        "templates/README.md",
+        "scripts/test-regressions.mjs"
+      ],
+      "verifiedBy": [
+        "scripts/test-regressions.mjs"
+      ]
     }
   ],
   "sections": [
@@ -284,16 +326,16 @@
     "entries": {
       "lib/": "the plugin implementation, one core per tool family",
       "scripts/": "the invariant checkers, the self-check and the regression suite",
-      "templates/": "the ten PLAN.json skeletons the reader is judged against",
+      "templates/": "the eleven PLAN.json skeletons the reader is judged against",
       "skills/": "the skill an agent reads first",
       "design/": "this plan and the decisions it records"
     }
   },
   "status": {
-    "summary": "Twelve capability surfaces are done; the release root stays active while the five-section reader and the template family settle in.",
-    "asOf": "2026-11-23",
+    "summary": "Sixteen capability surfaces are done and the release root stays active; the map now says what shape a project is in and derives a language plan from the lines each language actually carries.",
+    "asOf": "2026-12-03",
     "metrics": {
-      "goalsDone": 14,
+      "goalsDone": 16,
       "goalsOpen": 1
     }
   },

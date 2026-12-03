@@ -22,6 +22,19 @@ A `sections` declaration at the top says which of the five the file covers. Decl
 writing it is a broken record. Without a declaration, the reader infers the coverage: goals cover
 `units` and `plan`, and each of the three blocks covers its own section.
 
+## The sixth block is not a section
+
+`languagePlan` records what the project is written in and why: `core` (what the project is),
+`scaffold` (what judges it), `specialised` (what only another language can do), and `rejected` (the
+languages that were considered and turned down). The rejected list is worth more than an empty one,
+because it records that the question was asked.
+
+It is deliberately **not** one of the five sections. The five classify what a map *is*; this one
+records a *decision*, and a decision is checked rather than declared. `library_project op=map` counts
+the lines each language actually carries and answers a language plan of its own, so writing a
+`languagePlan` turns the plan into something that can be wrong - which is the point of writing it
+down.
+
 ## The templates
 
 | Template | Covers |
@@ -36,6 +49,7 @@ writing it is a broken record. Without a declaration, the reader infers the cove
 | `PLAN.capability.json` | A plugin or tool: one release root, one goal per capability |
 | `PLAN.migration.json` | A stage-by-stage migration: settled plan, then one goal per stage |
 | `PLAN.spec.json` | A specification layer with a reference implementation as its judge |
+| `PLAN.languages.json` | `units`, `plan` and `environment`, plus the `languagePlan` decision block |
 
 ## The fields
 

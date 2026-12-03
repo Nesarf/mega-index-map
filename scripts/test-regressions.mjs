@@ -240,10 +240,10 @@ try {
   const templateDir = path.join(ROOT, "templates");
   const templateFiles = fs.readdirSync(templateDir).filter((n) => n.startsWith("PLAN.") && n.endsWith(".json")).sort();
   assert.deepEqual(templateFiles, [
-    "PLAN.capability.json", "PLAN.environment.json", "PLAN.migration.json", "PLAN.minimal.json",
+    "PLAN.capability.json", "PLAN.environment.json", "PLAN.languages.json", "PLAN.migration.json", "PLAN.minimal.json",
     "PLAN.plan.json", "PLAN.sections.json", "PLAN.spec.json", "PLAN.status.json",
     "PLAN.structure.json", "PLAN.units.json",
-  ], "the ten template kinds are all present");
+  ], "the eleven template kinds are all present");
   assert.ok(fs.existsSync(path.join(templateDir, "README.md")), "the template dictionary ships with them");
   for (const name of templateFiles) {
     const raw = JSON.parse(fs.readFileSync(path.join(templateDir, name), "utf8"));

@@ -58,6 +58,18 @@ dsh plugin --profile web update mega-index-map
   A path that does not exist is skipped, and each existing result carries `declared`: what the file
   itself states about itself (product/version/vendor, read from its own version resource, statically -
   the tool is never executed)
+- `library_langs` - which languages this machine can actually build in, and which piece of each is
+  missing. The unit is a language and the rows are its toolchain roles (compiler, interpreter, runtime,
+  build, package, formatter, linter, LSP, test), because a compiler with no build system is not a
+  toolchain and a language server on its own is installed far enough to confuse a search and not far
+  enough to build with. A hundred languages are catalogued; `op=scan` resolves the essential roles
+  against `PATH` and answers ready / partial / absent - a `partial` row is the useful one, because it
+  says "gradle is here but the Groovy runtime is not". `op=list` shows the catalogue without touching the
+  disk, `language=<id>` narrows to one, `only=all` includes the absent. Nothing is executed: a version
+  appears only where the file name already carries one, and the whole answer costs one directory listing
+  per `PATH` folder because the names are indexed once instead of stat'ed per candidate. Call it before
+  choosing a language: it exists because an agent that knows JavaScript writes JavaScript everywhere, not
+  because it decided to, but because it never asked what else is here
 - `library_sniff` - identify a file by its header bytes (108 signatures), independent of extension
 - `library_format` - extend this machine's format library: `list` `scan` `learn` `add` `remove` `deps` `draft` `report` `deliver` `unseal`
 - `library_decrypt` - read back an isolated sensitive object on request
