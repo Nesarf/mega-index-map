@@ -71,7 +71,10 @@ Rules the reader enforces, so keep them in mind while replacing the examples:
 1. every `touches` path must exist relative to the repository root;
 2. every `verifiedBy` path must exist (a judge that is not there is reported);
 3. every `parent` and `after` id must name a goal in the same file;
-4. every `languagePlan` root (`core.root`, `scaffold.root`, each `specialised[].root`) must exist.
+4. every `languagePlan` root (`core.root`, `scaffold.root`, each `specialised[].root`) must exist, and a
+   `specialised` entry must have files behind it: declaring an assembly layer where the map has seen no
+   `.asm`/`.s`/`.inc` is reported as a broken record, because the layer is a claim about files rather
+   than about a directory that happens to exist.
    The block's **language** is not checked here: whether the declared core still carries the lines is
    a judgement about the project, and `library_project op=map` is where it is reported - as a
    sentence in `assessment.because`, not as a broken record, because a project can be honestly
