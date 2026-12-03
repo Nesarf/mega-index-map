@@ -295,7 +295,8 @@ try {
     languagePlanFixture({ language: "js", root: "gone-core/", why: "w" }, { specialised: [{ language: "asm", root: "src/", why: "w" }] }), "utf8");
   const badLanguagePlan = await call("library_project", { op: "plan", root: templateHome });
   assert.deepEqual(badLanguagePlan.plan.missing.filter((m) => m.kind === "languagePlan").map((m) => m.path),
-    ["gone-core/ (core.root)"], "a languagePlan root that is not there is reported, and only that one");
+    ["gone-core/ (core.root)", "asm (specialised, but no .asm/.s/.inc file in the map)"],
+    "a root that is not there is reported, and so is a specialised layer with no files behind it");
   assert.equal(badLanguagePlan.plan.languagePlan.core.language, "js", "the languagePlan block is carried through as written");
 
   fs.writeFileSync(path.join(templateHome, "design", "PLAN.json"),
