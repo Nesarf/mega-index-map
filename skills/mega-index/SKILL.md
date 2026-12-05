@@ -28,12 +28,16 @@ prepends this same advice to each session (wording replaceable at `$DSH_HOME/meg
 - `library_encoding` - report the host encoding + how to switch to UTF-8
 - `library_adb` - developer-side Android device operations over ADB
 - `library_sessions` - read DSH's own sessions (and exported session-log ZIPs): `list` enumerates, `read` gives a bounded structural summary (`content: true` for the text), `tail` decodes only the last frames, `search` scans frames for a phrase, `record` writes a session into the Library as a log
-- `library_project` - dependency map of a source tree: `op=map` reports files, lines, edges, tests and the
-  most depended-on files; `op=affects file=<path>` names every file and test that transitively imports the
-  given one. Language rules are data (js/ts, c/cpp, hmoca/hmyr, py, rs, go), and string-path loaders such as
-  `loadUnit` count as dependencies too. `op=plan` reads `design/PLAN.json` (the goal network) and reports
-  every broken record; a project map is made of five sections - structure, units, status, plan and
-  environment - and `templates/` ships starting skeletons for each, judged by the regression suite.
+- `library_project` - the project index, at three levels named `PROJECT INDEX-L<level>-<subject>`. Level 1 (`L1-<project>`, `op=map`)
+  is the dependency map of a source tree: files, lines, edges, tests and the most depended-on files; `op=affects file=<path>` names
+  every file and test that transitively imports the given one. Language rules are data (js/ts, c/cpp, hmoca/hmyr, py, rs, go), and
+  string-path loaders such as `loadUnit` count as dependencies too. `op=plan` reads `design/PLAN.json` (the goal network) and reports
+  every broken record; a project map is made of six sections - structure, units, status, plan, environment and conventions - and
+  `templates/` ships starting skeletons for each, judged by the regression suite. Level 2 (`L2-<workspace>`, `op=workspace`) lists
+  every project one workspace answers for with its goal counts and sizes, and reports a declared project that is not on disk.
+  Level 3 (`L3-DSH`, `op=global`) covers every workspace this host has run in, taking the list from the session store rather than
+  from a document. Levels 2 and 3 are cheap because they read plans and count files without opening them; `deep` adds the full
+  reading at roughly twenty times the cost.
 
   **During development, do not run the whole suite after every change.** Ask `op=affects` for the file you
   touched, then run only the tests it names: the map exists so a change costs one targeted run instead of a full

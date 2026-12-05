@@ -312,6 +312,29 @@
       "verifiedBy": [
         "scripts/test-regressions.mjs"
       ]
+    },
+    {
+      "id": "project-index-levels",
+      "title": "Three levels of project index, named, with levels 2 and 3 actually built",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "project",
+        "project-assessment"
+      ],
+      "source": "README.md",
+      "notes": "Every reading carries a name of the form PROJECT INDEX-L<level>-<subject>: L1-<project>, L2-<workspace>, L3-DSH. Level 1 is the existing per-project map. Level 2 (op=workspace) lists the projects one workspace answers for - goal counts, file and byte counts, and the drift between what is declared and what is on disk. Level 3 (op=global) covers every workspace the host has run in, taking the list from the session store rather than from a hand-kept document, and reports the projects that belong to no workspace separately.",
+      "touches": [
+        "lib/project-map.js",
+        "lib/index.js",
+        "README.md",
+        "README.zh-CN.md",
+        "skills/mega-index/SKILL.md"
+      ],
+      "verifiedBy": [
+        "scripts/test-regressions.mjs"
+      ]
     }
   ],
   "sections": [
@@ -333,10 +356,10 @@
     }
   },
   "status": {
-    "summary": "Sixteen capability surfaces are done and the release root stays active; the map now says what shape a project is in and derives a language plan from the lines each language actually carries.",
-    "asOf": "2026-12-03",
+    "summary": "Seventeen capability surfaces are done and the release root stays active; the index now has three named levels - one project, one workspace, and every workspace this host has run in - and levels 2 and 3 report what is declared against what is on disk.",
+    "asOf": "2026-11-28",
     "metrics": {
-      "goalsDone": 16,
+      "goalsDone": 17,
       "goalsOpen": 1
     }
   },
@@ -407,6 +430,16 @@
         "scripts/check-types.mjs"
       ],
       "note": "tsconfig.json sets checkJs with strict:false, which reports zero errors across lib and scripts today. Flipping strict on for lib alone measured 583 errors, most of them null-vs-undefined plumbing rather than wrong behaviour. The check is meant to catch a field that does not exist and a function nobody defined - both have already been found this way - and strictness can be raised file by file, not as a switch."
+    },
+    {
+      "id": "index-three-levels",
+      "title": "The index has three levels, and costs differently at each",
+      "where": [
+        "lib/project-map.js",
+        "lib/index.js",
+        "tsconfig.json"
+      ],
+      "note": "Levels 2 and 3 read design/PLAN.json and count files and bytes; they do not open a single file, which is why they are cheap. Measured on this machine 2026-11-28: six projects read in 1.8 s shallow against 41 s through the full graph, because KID is 7711 files (30 s) and himeyuri 7149 (10 s). deep exists for the caller who asks on purpose. Level 3 decodes workspace names from the session directory names; the encoding cannot tell a dash in a directory name from a path separator, so every decoded path is checked against the disk and the ones that fail are reported as unresolved rather than believed - 7 of 23 on this machine failed for exactly that reason."
     }
     ]
   }

@@ -87,15 +87,24 @@ dsh plugin --profile web update mega-index-map
   Timestamps are UTC ISO-8601, and every response also carries `timezone` - the host's UTC offset,
   its zone name and the current local time - so a report can be read on a local clock without guessing.
   Local reads only: nothing is uploaded, no file is modified
-- `library_project` - dependency map of a source tree: `op=map` reports files, lines, edges, tests and the
-  most depended-on files; `op=affects file=<path>` names every file and test that transitively imports the
-  given one. Language rules are data (js/ts, c/cpp, hmoca/hmyr, py, rs, go). A dependency is not only an
-  `import` statement: a string path handed to a loader counts too, so hmoca's own import statement and a
-  call like `loadUnit("./x.hmoca")` both become edges, and a source pulled in by either spelling stops
-  disappearing from the map. `op=plan` reads `design/PLAN.json` (the goal network) and reports every broken
-  record; a project map is made of five sections - structure, units, status, plan and environment - and
-  `templates/` ships starting skeletons for each (minimal, capability, migration, spec, plus the
-  five-section unified map and the per-section files), every one judged by the regression suite.
+- `library_project` - the project index, at three levels, each named `PROJECT INDEX-L<level>-<subject>`.
+  Level 1 (`L1-<project>`) is the dependency map of one source tree: `op=map` reports files, lines, edges,
+  tests and the most depended-on files; `op=affects file=<path>` names every file and test that
+  transitively imports the given one; `op=plan` reads `design/PLAN.json` (the goal network) and reports
+  every broken record. Level 2 (`L2-<workspace>`) is `op=workspace`: every project one workspace answers
+  for, with goal counts, file and byte sizes, and what does not line up - a declared project that is not
+  on disk, a directory that looks like a project but carries no plan. Level 3 (`L3-DSH`) is `op=global`:
+  every workspace this host has run in, read from the session store rather than from a hand-kept document,
+  with projects that belong to no workspace reported separately. Levels 2 and 3 read plans and count files
+  without opening them - 1.8 s for the six projects on this machine, against 41 s with `deep`, because one
+  of them is 7711 files. Language rules are data (js/ts, c/cpp, hmoca/hmyr, py, rs, go); a dependency is
+  not only an `import` statement - a string path handed to a loader counts too, so hmoca's own import
+  statement and a call like `loadUnit("./x.hmoca")` both become edges, and a source pulled in by either
+  spelling stops disappearing from the map. A project map is made of six sections - structure, units,
+  status, plan, environment and conventions - and `templates/` ships starting skeletons for each (minimal,
+  capability, migration, spec, plus the unified map and the per-section files), every one judged by the
+  regression suite. The conventions section is the one that carries what a project knows and never wrote
+  down: each entry names the files that make it true, and `op=plan` checks each path against the disk.
 
 ### First run: mine the history before claiming to be installed
 
