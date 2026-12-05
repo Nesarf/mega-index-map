@@ -105,6 +105,9 @@ dsh plugin --profile web update mega-index-map
   capability, migration, spec, plus the unified map and the per-section files), every one judged by the
   regression suite. The conventions section is the one that carries what a project knows and never wrote
   down: each entry names the files that make it true, and `op=plan` checks each path against the disk.
+  Any level can be written to disk with `write=true`, as `<label>.json`, because an index nobody can find
+  is not an index: level 1 goes in the project root, level 2 in the workspace root, level 3 in the host
+  home. Every other reading stays read-only, and the reply names the file it wrote.
 
 ### First run: mine the history before claiming to be installed
 

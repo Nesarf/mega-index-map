@@ -5,6 +5,11 @@ node_modules/
 *.log
 *.tmp
 
+# Project index artifacts: one per level, written by library_project write=true. Generated - the
+# generatedAt changes on every run - so they are never committed. The file still belongs in the
+# directory it describes, because a directory states which index covers it by holding the file.
+PROJECT INDEX-*.json
+
 # local verify scratch
 lib/_*.mjs
 
