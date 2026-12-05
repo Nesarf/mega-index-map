@@ -1,6 +1,6 @@
 {
   "name": "mega-index-map",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Cross-workspace Library for DeepSeek Harness: record, query and verify files, tools, environments, knowledge and work records across workspaces - with a self-extending file-format library, session-log mining, and a source-tree dependency map.",
   "keywords": [
     "dsh",
@@ -38,7 +38,8 @@
   },
   "scripts": {
     "build": "node -e \"console.log('mega-index-map: no build step; plain ESM plugin')\"",
-    "check": "node scripts/check-ascii.mjs && node scripts/check-consistency.mjs && node scripts/check-portability.mjs && node scripts/check-isolation.mjs && node scripts/test-regressions.mjs",
+    "check": "node scripts/check-ascii.mjs && node scripts/check-consistency.mjs && node scripts/check-portability.mjs && node scripts/check-isolation.mjs && node scripts/test-regressions.mjs && node scripts/check-types.mjs",
+    "types": "node scripts/check-types.mjs",
     "selfcheck": "node scripts/selfcheck.mjs",
     "bench": "node scripts/bench.mjs",
     "bench:check": "node scripts/bench.mjs --check"
@@ -57,5 +58,9 @@
   "homepage": "https://github.com/Nesarf/mega-index-map#readme",
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3"
   }
 }

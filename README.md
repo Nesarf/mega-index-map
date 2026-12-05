@@ -214,9 +214,16 @@ test that matters" habit.
   `scripts/check-isolation.mjs` enforces both directions (see [ISOLATION.md](ISOLATION.md)).
 - Three things are held invariant and checked on every push: English/ASCII-only output,
   Windows/macOS/Linux portability, and UTF-8-safe handling of multi-language text.
-  `npm run check` runs all of it (ASCII, consistency, portability, isolation), and
+  `npm run check` runs all of it (ASCII, consistency, portability, isolation, regressions, and the type
+  check described next), and
   `npm run selfcheck` runs the five-stage pass - smoke, traversal, proofread, traversal, smoke - keeping
   those three axes in view and reporting them per axis.
+- The sources are type-checked as JavaScript, not converted to it: `tsconfig.json` turns on `checkJs`
+  with `noEmit`, so `npm run types` reads `lib/*.js` and `scripts/*.mjs` and writes no artifact at all.
+  TypeScript and `@types/node` are devDependencies; the package itself keeps zero runtime dependencies
+  and no build step, so the file the host loads is still the file in this repository. On a clone with
+  nothing installed this check reports that it skipped instead of passing - the `types` CI job runs
+  `npm ci` first, which is what makes it a real gate on a pull request rather than an absent one.
 - MIT License. See [LICENSE](LICENSE).
 
 ## Mim, and what is not MIT

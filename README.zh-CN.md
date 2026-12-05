@@ -167,8 +167,14 @@ dsh plugin --profile web update mega-index-map
 - 本包与同源的另一版本（跨 harness 版）**互不写入**：本包只写 `$DSH_HOME`、系统临时目录，或调用方
   显式给出的路径；`scripts/check-isolation.mjs` 对两个方向都强制（详见 [ISOLATION.md](ISOLATION.md)）。
 - 三条不变量每次推送都检查：**英文/ASCII 输出**、**Windows/macOS/Linux 可移植**、**多语言文本的
-  UTF-8 安全**。`npm run check` 跑全部四项检查（ASCII、一致性、可移植性、隔离）；`npm run selfcheck`
+  UTF-8 安全**。`npm run check` 跑全套仓库级检查（ASCII、一致性、可移植性、隔离、回归，以及下面这条
+  类型检查）；`npm run selfcheck`
   跑五段自检——测通、遍历、校对、遍历、测通——并按轴分别报告。
+- 源码按 JavaScript 做类型检查，不转译：`tsconfig.json` 打开 `checkJs` 并设 `noEmit`，所以
+  `npm run types` 读的是 `lib/*.js` 与 `scripts/*.mjs`，不产出任何文件。TypeScript 与 `@types/node`
+  都在 devDependencies 里，包本身仍然是零运行时依赖、零构建步骤——宿主加载的就是仓库里的那个文件。
+  在什么都没装的克隆上，这项检查报告「跳过」而不是「通过」；CI 的 `types` job 先跑 `npm ci`，
+  这才让拉取请求上的它成为真正的门。
 - 本文件是仓库里唯一的本地化文档（也是 ASCII 不变量唯一的散文类例外），其余文本与代码仍为纯 ASCII。
 - MIT 许可证，见 [LICENSE](LICENSE)。
 

@@ -319,7 +319,8 @@
     "units",
     "status",
     "plan",
-    "environment"
+    "environment",
+    "conventions"
   ],
   "structure": {
     "layout": "lib/ ships the plugin, scripts/ the judges, templates/ the PLAN skeletons, skills/ the agent-facing SKILL.md, design/ the map itself.",
@@ -347,5 +348,66 @@
       "node >= 20"
     ],
     "borrowed": []
+  },
+  "conventions": {
+    "entries": [
+    {
+      "id": "build-free",
+      "title": "Zero runtime dependencies and no build step is a property, not a convenience",
+      "where": [
+        "package.json",
+        "lib/index.js",
+        "scripts/check-portability.mjs"
+      ],
+      "note": "dependencies stays empty, main points at lib/index.js itself, and npm run build only prints that there is nothing to build. The host loads the file in this repository. TypeScript and @types/node live in devDependencies and tsconfig.json sets noEmit, so type checking never produces an artifact. Adding a runtime dependency or a compile step would also break the rule the portability checker exists to hold."
+    },
+    {
+      "id": "two-suites",
+      "title": "Two suites judge changes, and they answer different questions",
+      "where": [
+        "scripts/selfcheck.mjs",
+        "scripts/test-regressions.mjs",
+        "package.json"
+      ],
+      "note": "npm run check runs the six repo-level gates (ASCII, consistency, portability, isolation, regressions, types) against the sources. npm run selfcheck runs the five-stage pass - smoke, traversal, proofread, traversal, smoke - over the live tool surface and reports 312 checks on three axes. A change to lib/index.js is unfinished until both have been run; selfcheck alone will not notice a documentation drift, and check alone will not notice a tool that answers wrongly."
+    },
+    {
+      "id": "checkers-read-text",
+      "title": "The checkers scan source text, so a change in shape can make one go blind",
+      "where": [
+        "scripts/check-consistency.mjs",
+        "scripts/check-ascii.mjs",
+        "scripts/check-portability.mjs"
+      ],
+      "note": "These are regex passes over lib/*.js and scripts/*.mjs, not a parser. check-consistency finds declarations with ^function and ^const, parameter wiring with args.<name>, and op lists by matching a literal if (op === ...) chain. Rewriting a declaration as an arrow function, or spelling a parameter lookup another way, makes the check pass by making it find nothing - so the count it prints is the thing to read, not just the word OK."
+    },
+    {
+      "id": "plan-is-hand-kept",
+      "title": "design/PLAN.json is hand-kept: edit one literal slice, never reserialise",
+      "where": [
+        "design/PLAN.json",
+        "lib/project-map.js"
+      ],
+      "note": "Measured 2026-11-28: plain LF, 351 lines, no CR. Parsing and writing it back with JSON.stringify reformats the entire document, so the diff stops being the change. Edit it with a script that replaces one literal slice and asserts the anchor matched exactly once. It is also ASCII-only: check-ascii treats this file as shipped text, and no localized copy exists for it."
+    },
+    {
+      "id": "restart-to-reload",
+      "title": "lib/index.js changes need a host restart; cordis.patch.yml changes need a reload",
+      "where": [
+        "cordis.patch.yml",
+        "lib/index.js"
+      ],
+      "note": "The running host keeps the plugin module it already imported, so an edit to lib/index.js is not visible to the session that made it - a restart of the DSH process is what picks it up, and that is the user's action to take, not the agent's. Touching cordis.patch.yml is the lighter path and only redraws the patch layer."
+    },
+    {
+      "id": "type-check-scope",
+      "title": "The type check is deliberately non-strict, and strict is a separate piece of work",
+      "where": [
+        "tsconfig.json",
+        "scripts/check-types.mjs"
+      ],
+      "note": "tsconfig.json sets checkJs with strict:false, which reports zero errors across lib and scripts today. Flipping strict on for lib alone measured 583 errors, most of them null-vs-undefined plumbing rather than wrong behaviour. The check is meant to catch a field that does not exist and a function nobody defined - both have already been found this way - and strictness can be raised file by file, not as a switch."
+    }
+    ]
   }
 }

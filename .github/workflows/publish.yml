@@ -27,6 +27,21 @@ jobs:
       - name: Consistency proofread
         run: node scripts/check-consistency.mjs
 
+  # Type checking is the one gate that needs a toolchain, so it sits in its own job: the invariant job
+  # above stays dependency-free (a bare clone runs it), and this one installs the devDependencies and
+  # then asks for the check that would otherwise only ever skip. `npm ci` rather than `npm install` so the
+  # lockfile decides the TypeScript version on every run.
+  types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.x' }
+      - name: Install dev dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: node scripts/check-types.mjs
+
   # npm publishing is opt-in: set the repository variable NPM_PUBLISH=true (and configure a
   # Trusted Publisher for this repository on npmjs.com, or add an NPM_TOKEN secret) to enable
   # it. Without that the job is skipped instead of failing on every push to main.
@@ -36,7 +51,7 @@ jobs:
 # The gate stays so the job cannot run by accident; distribution is the GitHub install line that
 # the release notes carry.
   npm:
-    needs: invariant
+    needs: [invariant, types]
     if: ${{ github.ref == 'refs/heads/main' && vars.NPM_PUBLISH == 'true' }}
     runs-on: ubuntu-latest
     steps:
@@ -63,7 +78,7 @@ jobs:
   # A GitHub Release is cut from a version tag (push v*). Notes are built from the commits
   # since the previous tag, so they are meaningful without pull requests.
   release:
-    needs: invariant
+    needs: [invariant, types]
     if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     steps:
