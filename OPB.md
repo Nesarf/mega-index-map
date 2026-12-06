@@ -47,6 +47,12 @@ while outlining the ones it does, so "what is next" and "where is that in the tr
 The 3D view itself still draws regions rather than goals: a goal is a span of files rather than a place,
 and the panel is where that reads clearly.
 
+Each of the three levels has a page. Level 1 is the drawing above. Levels 2 and 3 render as cards instead,
+because their question is which projects exist and what shape each one is in: files and bytes, a bar of
+goal states, whether the level-1 index and the overview are complete, and a table naming what the record
+and the disk disagree about. Level 3 also says when a workspace path is a link to another one, because
+that is how the same projects end up listed twice.
+
 **The plan file is meant to retire.** `design/PLAN.json` was the intermediate layer while the index could
 not state much on its own. Once the index is complete and this page covers what only a person can write,
 the plan has no independent content left: every field it carries is either measurable (which files exist,

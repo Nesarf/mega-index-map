@@ -370,6 +370,24 @@
         "scripts/map-viz.mjs"
       ],
       "verifiedBy": []
+    },
+    {
+      "id": "map-levels-two-and-three",
+      "title": "Levels 2 and 3 get a page of their own, and a link between workspaces is reported",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "project-index-levels",
+        "map-answers-what-next"
+      ],
+      "source": "scripts/map-level.mjs",
+      "notes": "Level 1 has a 3D drawing of regions; levels 2 and 3 ask a different question - which projects does this workspace answer for, and which workspaces does this host have - so they get a page of cards instead. Each card carries the numbers that decide where an hour goes: files and bytes, a bar of goal states, whether the level-1 index and the overview are complete, and how many broken records the plan has. A drift section lists what the record and the disk disagree about rather than repairing it. Level 3 also reports when a workspace path is a link to another one, because that makes the same projects appear twice - measured on this machine 2026-12-06: E:/DSH is a junction to D:/DSH and E:/~Sayori~Sleeping~ to D:/~Sayori~Sleeping~, which put ten duplicate project rows into a listing of twenty-four. Measured: level 2 over this workspace plus two declared projects read 2 projects, 365 files, 88 goals; level 3 read 30 projects, 14410 files, 138 goals. The pages have no automated judge: the check is to open one and look, which is stated rather than dressed up.",
+      "touches": [
+        "scripts/map-level.mjs",
+        "lib/project-map.js"
+      ],
+      "verifiedBy": []
     }
   ],
   "sections": [
@@ -391,10 +409,10 @@
     }
   },
   "status": {
-    "summary": "Nineteen capability surfaces are done and the release root stays active. The index has three named levels, the plan it reads is held against itself as well as against the disk, and the rendered map now leads with what can be started rather than with a list of names.",
+    "summary": "Twenty capability surfaces are done and the release root stays active. All three index levels now have a page - the project, the workspace, the host - the plan it reads is held against itself as well as against the disk, and the rendered map leads with what can be started rather than with a list of names.",
     "asOf": "2026-12-06",
     "metrics": {
-      "goalsDone": 19,
+      "goalsDone": 20,
       "goalsOpen": 1
     }
   },
