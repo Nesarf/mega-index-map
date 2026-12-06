@@ -221,6 +221,11 @@ test that matters" habit.
   that can be fingerprinted, addresses versus paths, internal consistency (duplicate keys, missing fields,
   a sensitive flag without a blob), and the last disk-side findings quoted from the append-only log with
   their timestamps - so seeing the whole library never means walking the disk again.
+- The same op answers "how big can this get" with a division rather than an opinion. `capacity` reports the
+  heap ceiling this process actually has, the measured cost per record (about 1106 bytes of V8 heap once
+  parsed, 492 bytes on disk), how many records that fits, and how many are here now. The ceiling belongs to
+  whoever launched the harness - 4.19 GiB by default, 16.19 GiB with `--max-old-space-size=16384` - so the
+  block names the flag instead of pretending the limit is the plugin's to raise.
 - Measured cost on two libraries, because one number would hide the shape. A small one - 11,649 objects,
   6.0 MB index: a query takes about 51 ms, recording one object 156 ms (it rewrites the index), a rebuild
   124 ms, and a status read 10 ms. At 5,000 objects the same three were 13 / 19 / 26 ms with a 2.3 MB index.
@@ -229,6 +234,11 @@ test that matters" habit.
   1.7 s warm, where the 1.7 s that remains is that op's own linear walk rather than the load. The cache is
   keyed by the mtime and size of each file and stores nothing when the two stamps disagree, so a write from
   another process is never hidden behind it; writers bypass it entirely.
+  A save on that library writes only the segments whose records changed: the manifest keeps a sha256 per
+  segment, taken over the records alone, so writing one record rewrote one segment instead of thirteen and
+  a save measured 4.2 s against 20.4 s for the first one after the change, which had no baseline to compare
+  against yet. The read half is untouched - a writer still parses every segment, because a cached copy taken
+  before the mutator ran could be one another process has already moved past.
   Back up or migrate with `library_export`. Those figures have a guard rail now: `npm run bench` measures the
   same four operations against a throwaway library, and `npm run bench:check` compares them with a
   committed baseline, allowing a wide multiple on purpose (this machine is shared, and the point is to catch

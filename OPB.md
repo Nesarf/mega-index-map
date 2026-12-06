@@ -107,6 +107,15 @@ rest would take at that rate. The three rendered levels now reach each other, an
 on the code rather than beside it - a flag per goal on the heaviest block it owns, an arc per `after` edge,
 and the heaviest blocks opened into their children up to `--detail`.
 
+A save on that same library writes only what moved. The manifest keeps a digest per segment, taken over the
+records and not over the timestamp, so writing one record rewrote one segment instead of thirteen: 4.2 s
+against 20.4 s for the first save after the change, which still had no baseline to compare against. Reading
+is unchanged - a writer still parses every segment, because a copy cached before the mutation ran could
+predate a change another process made. And "how much more fits" is answered as a division rather than an
+estimate: `op=status` reports the heap ceiling this process actually has, the measured cost of one record,
+how many that holds and how many are here now, plus the launch flag that would raise the ceiling, since the
+plugin cannot raise its own.
+
 A second engine was measured and not built. What is left after the cache is a linear walk over records
 already in memory, and a C or Go pass would move that walk out of the process rather than shorten it, at the
 cost of the one property this plugin is shaped around: no build step, no dependency, the host imports one

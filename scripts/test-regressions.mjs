@@ -590,7 +590,20 @@ try {
   // read-only call re-parsed the whole library, measured at 5.1 s for 814 MB on this machine. A cache on a
   // read-modify-write store is only safe if nothing can be read stale, so both directions are checked here:
   // a write through the tool, and a write made straight to the file the way another process makes it.
-  await call("library_index", { op: "status" });
+  const status = await call("library_index", { op: "status" });
+  // The capacity block answers "how big can this library get" with a division rather than an opinion.
+  // One record costs about 1106 bytes of V8 heap once parsed; the ceiling belongs to the process that
+  // started the harness rather than to the library, so it is read from the runtime and reported with
+  // the flag that would raise it, because this plugin cannot raise its own.
+  assert.equal(typeof status.capacity.heapLimitBytes, "number", "the status reports a heap ceiling");
+  assert.ok(status.capacity.heapLimitBytes > 0, "and it is a real number of bytes");
+  assert.equal(status.capacity.bytesPerRecordHeap, 1106, "with the measured per-record cost");
+  assert.equal(status.capacity.recordsNow, status.objects.total, "counting the records the library holds");
+  assert.equal(status.capacity.recordsThatFit,
+    Math.floor(status.capacity.heapLimitBytes / status.capacity.bytesPerRecordHeap),
+    "the ceiling is that division, not a second estimate");
+  assert.ok(status.capacity.headroom >= 0, "headroom never reads as negative");
+  assert.match(status.note, /Capacity: \d+ of about \d+ records fit/, "and the sentence says it in words");
   const ownWrite = await call("library_record", {
     type: "knowledge", name: "cache-warm-write", source: "cache-test",
     summary: "written after a read had already cached the library",

@@ -546,6 +546,24 @@
         "scripts/test-regressions.mjs",
         "scripts/selfcheck.mjs"
       ]
+    },
+    {
+      "id": "status-capacity",
+      "title": "How much more the library can hold is a division, not an estimate",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [],
+      "source": "lib/index.js",
+      "notes": "The question a person asks first is how big this can get, and until now `op=status` answered everything except that. It now reports a `capacity` block, and every number in it is either read from the runtime or already measured: the heap ceiling comes from v8.getHeapStatistics().heap_size_limit rather than being assumed, one record costs about 1106 bytes of V8 heap once parsed against about 492 bytes on disk, and recordsThatFit is that ceiling divided by that cost. The ceiling belongs to the process that launched the harness, not to the library - measured here as 4.19 GiB by default, 16.19 GiB with --max-old-space-size=16384 and 64.19 GiB with 65536 - so the block names the flag that would raise it, because the honest answer to 'can I record more' is sometimes 'ask whoever starts the host', and a plugin that cannot raise its own ceiling should not imply otherwise. Read on the real library: 1,654,981 of about 4,065,365 records fit, 2,410,384 of headroom, 380 bytes per record on disk against 1106 in the heap. The regression holds the division rather than a literal, so a future change that recomputes the ceiling from a second estimate fails instead of quietly disagreeing.",
+      "touches": [
+        "lib/index.js",
+        "scripts/test-regressions.mjs"
+      ],
+      "verifiedBy": [
+        "scripts/test-regressions.mjs",
+        "scripts/selfcheck.mjs"
+      ]
     }
   ],
   "sections": [
@@ -570,7 +588,7 @@
     "summary": "Twenty-five capability surfaces are done and the release root stays active. All three index levels have a page and now reach each other, the drawing puts the plan on the code instead of beside it, a library read costs its parse once per process rather than once per call, and a verify call quotes the job before doing it. What is deliberately not built is written down with the number that would reopen it.",
     "asOf": "2026-12-06",
     "metrics": {
-      "goalsDone": 27,
+      "goalsDone": 28,
       "goalsOpen": 1
     }
   },
