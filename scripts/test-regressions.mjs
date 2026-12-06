@@ -612,6 +612,46 @@ try {
   // it. A cache that failed this case would be the failure mode worse than being slow.
   assert.equal(sawOutside.count, 1, "a record put in the library file by another process is not hidden by the cache");
 
+  // A segment whose records did not change is left alone. Measured on the 1,652,882-record library on this
+  // machine 2026-12-06: thirteen segments of 77 MB, and one record write used to rewrite all thirteen -
+  // 9.4 s, of which the twelve unchanged ones were most of it. Writing 300,000 records to reach the real
+  // threshold would dominate this suite, so the sharded path is forced on a small fixture instead. The
+  // switch can only force sharding on, never off, so it cannot change what a real save does.
+  const shardHome = fs.mkdtempSync(path.join(os.tmpdir(), "mega-shards-"));
+  const homeBefore = process.env.DSH_HOME;
+  process.env.DSH_HOME = shardHome;
+  process.env.MIM_FORCE_SHARDS = "1";
+  try {
+    await call("library_record", { type: "file", name: "zzsharda", source: "shard-test", path: "C:\\shard\\one.txt" });
+    await call("library_record", { type: "file", name: "zzshardb", source: "shard-test", path: "D:\\shard\\two.txt" });
+    const lib = path.join(shardHome, "library");
+    const cFile = path.join(lib, "index.C.0.json");
+    const dFile = path.join(lib, "index.D.0.json");
+    assert.ok(fs.existsSync(cFile) && fs.existsSync(dFile), "one segment per drive letter is written");
+    const manifest = JSON.parse(fs.readFileSync(path.join(lib, "index.json"), "utf8"));
+    assert.ok(manifest.shardDigests && manifest.shardDigests["C.0"] && manifest.shardDigests["D.0"],
+      "the manifest records a digest for every segment it wrote");
+    assert.equal(manifest.objects.length, 0, "path-less records stay in the manifest, not in a segment");
+
+    const cBefore = fs.statSync(cFile).mtimeMs;
+    const dBefore = fs.statSync(dFile).mtimeMs;
+    await new Promise((r) => setTimeout(r, 25));
+    await call("library_record", { type: "file", name: "zzshardc", source: "shard-test", path: "C:\\shard\\three.txt" });
+
+    assert.notEqual(fs.statSync(cFile).mtimeMs, cBefore, "the segment whose records changed is rewritten");
+    assert.equal(fs.statSync(dFile).mtimeMs, dBefore, "the segment that did not change is not touched");
+    const after = JSON.parse(fs.readFileSync(path.join(lib, "index.json"), "utf8"));
+    assert.equal(after.shardDigests["D.0"], manifest.shardDigests["D.0"], "and its digest still matches");
+    assert.notEqual(after.shardDigests["C.0"], manifest.shardDigests["C.0"], "while the changed one moved");
+    // One token with no hyphen: the query splits on punctuation, so "on-d" would also match "on-c".
+    const back = await call("library_query", { query: "zzshardb" });
+    assert.equal(back.count, 1, "the untouched segment still reads back");
+  } finally {
+    delete process.env.MIM_FORCE_SHARDS;
+    process.env.DSH_HOME = homeBefore;
+    try { fs.rmSync(shardHome, { recursive: true, force: true }); } catch {}
+  }
+
   // A walk that stopped at its limit used to look exactly like a walk that finished: buildMap threw away the
   // return of walkFiles and every number in the answer came out unqualified. The fault is invisible on any
   // project a test would normally build - a small fixture never reaches 20,000 files - which is precisely why
