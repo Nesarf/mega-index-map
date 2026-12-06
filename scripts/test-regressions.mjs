@@ -89,7 +89,10 @@ function zipStored(entries, streaming = false) {
 
 async function loadTools() {
   const { validateJsonSchemaValue } = await import("@deepseek-ai/dsh-tools");
-  const plugin = await import(pathToFileURL(path.join(ROOT, "lib", "index.js")).href);
+  // A literal specifier rather than pathToFileURL(path.join(ROOT, ...)): the specifier resolves to the same
+  // file, and it lets the dependency graph see the edge. The dynamic form is kept because registerHooks has
+  // to run first - a static import would be hoisted above it and load the plugin without the peer hook.
+  const plugin = await import("../lib/index.js");
   const registered = new Map();
   await plugin.apply({
     tools: { register: (tool) => registered.set(tool.name, tool) },
@@ -274,10 +277,15 @@ try {
   fs.mkdirSync(path.join(templateHome, "design"), { recursive: true });
   const templateDir = path.join(ROOT, "templates");
   const templateFiles = fs.readdirSync(templateDir).filter((n) => n.startsWith("PLAN.") && n.endsWith(".json")).sort();
-  assert.deepEqual(templateFiles, [
-    "PLAN.capability.json", "PLAN.environment.json", "PLAN.languages.json", "PLAN.migration.json", "PLAN.minimal.json",
-    "PLAN.plan.json", "PLAN.sections.json", "PLAN.spec.json", "PLAN.status.json",
-    "PLAN.structure.json", "PLAN.units.json",
+  // Asserted by full relative path rather than by bare file name: the list then says which directory it is
+  // about, and a reader - or a static checker - can see that these are the files under templates/. The bare
+  // names come from a readdir, which is a fine way to enumerate a directory and a blind spot for anything
+  // that has to find a path in the source text.
+  assert.deepEqual(templateFiles.map((n) => "templates/" + n), [
+    "templates/PLAN.capability.json", "templates/PLAN.environment.json", "templates/PLAN.languages.json",
+    "templates/PLAN.migration.json", "templates/PLAN.minimal.json", "templates/PLAN.plan.json",
+    "templates/PLAN.sections.json", "templates/PLAN.spec.json", "templates/PLAN.status.json",
+    "templates/PLAN.structure.json", "templates/PLAN.units.json",
   ], "the eleven template kinds are all present");
   assert.ok(fs.existsSync(path.join(templateDir, "README.md")), "the template dictionary ships with them");
   for (const name of templateFiles) {
