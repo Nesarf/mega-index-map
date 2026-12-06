@@ -53,32 +53,30 @@ goal states, whether the level-1 index and the overview are complete, and a tabl
 and the disk disagree about. Level 3 also says when a workspace path is a link to another one, because
 that is how the same projects end up listed twice.
 
-**The plan file is meant to retire.** `design/PLAN.json` was the intermediate layer while the index could
-not state much on its own. Once the index is complete and this page covers what only a person can write,
-the plan has no independent content left: every field it carries is either measurable (which files exist,
-which suite judges them, what state the code is in) or intent (what it is for, in what order). The
-measurable half belongs to the index, which is measured rather than maintained; the intent half belongs to
-this page, which a person writes and reviews. A hand-kept plan is the one layer that drifts silently - a
-goal marked done, a path that moved, an `after` edge pointing at an id nobody renamed - and it drifts
-precisely because it duplicates what one of the other two already knows.
+**The plan file is not going to retire, and the reason is worth writing down.** It nearly did: every field
+it carries looked either measurable or intent, the measurable half belonged to the index and the intent
+half to this page. Two of the three steps were done - the `## Conventions` section is written below, and the
+index was extended until it held a goal's files, its judges, its ordering and its statuses against the
+disk - and then the third step was measured instead of assumed, and it does not hold.
 
-The mapping, so the retirement is a checklist and not a wish:
+The index cannot be called complete without a goal network, and a goal network is not a measurement. Which
+files belong to one piece of work, and in what order two pieces come, is a decision a person made and wrote
+down. Delete the plan and the index loses the half of itself that answers "what is this for": it would
+still report every file, every line and every edge, and no longer know why any of it exists. So the split
+follows what each side can honestly carry, not which file is newer:
 
-| PLAN.json | after retirement |
+| PLAN.json | where it lives |
 | --- | --- |
-| `goals[].title` | Blueprints, in prose |
-| `goals[].status` | Where it stands (a person) plus the index (what the code contains) |
-| `goals[].files` | the index - existence and dependency edges, measured |
-| `goals[].after` | Blueprints, as stated order; the index holds that order against the statuses and reports a cycle or a done goal behind an unfinished one |
-| `goals[].verifiedBy` | How it is judged (the suites) plus the index (which test files exist) |
-| `sections` | the five sections of this page |
-| `conventions` | not yet placed - see below |
+| `title` | here, as prose |
+| `status` | here, as the honest paragraph; the index measures what the code contains |
+| `files` | the index - existence and dependency edges, measured |
+| `after` | here, as stated order; the index holds that order against the statuses and reports a cycle or a done goal behind an unfinished one |
+| `verifiedBy` | here, as the suites; the index checks that each named file exists and can reach the goal |
+| `sections` | this page's own sections |
+| `conventions` | the section below |
 
-The one thing still unplaced is `conventions`: the facts this project knows and never wrote down. They
-belong here, which is why a `## Conventions` section is the first thing to add before the plan can go.
-Retirement order: write that section, confirm the index supplies every measurable field, then delete the
-plan and stop reading it. Until all three hold, the plan stays and is still the thing a session reads
-first.
+What moved is the knowledge, not the file. The conventions below are the ones an incoming session cannot
+derive, and they now live where a reader starts rather than in a file that reader has to find first.
 
 ## Where it stands
 
@@ -98,6 +96,40 @@ Both are reported under `conflicts`, which sits beside `missing` (a path the pla
 `unverified` (a path is there and does not do what the plan says). The first two ask for a change to the
 code and the third for a change to the plan, so they are never merged into one list. Measured on the six
 plans on this machine: no conflicts.
+
+## Conventions
+
+The facts this project knows and never wrote down anywhere else. Each one has been paid for at least once.
+
+- **Zero runtime dependencies, no build step.** `dependencies` stays empty, `main` points at
+  `lib/index.js` itself, and `npm run build` only prints that there is nothing to build. TypeScript and
+  `@types/node` are devDependencies and `tsconfig.json` sets `noEmit`, so type checking never produces an
+  artifact.
+- **Two suites, two questions.** `npm run check` is six repo-level gates over the sources;
+  `npm run selfcheck` is the five-stage pass over the live tool surface. A change to `lib/index.js` is
+  unfinished until both have run - check will not notice a tool that answers wrongly, selfcheck will not
+  notice documentation that drifted.
+- **The gates scan text, not syntax.** They are regex passes, not a parser. Rewriting a declaration as an
+  arrow function makes a check pass by making it find nothing, so the count each gate prints is the thing
+  to read rather than the word OK.
+- **`design/PLAN.json` is hand-kept.** Plain LF, ASCII, no trailing commas. Edit it as one literal slice;
+  parsing and writing it back with `JSON.stringify` reformats the whole document and the diff stops being
+  the change.
+- **A `lib/index.js` change needs a host restart.** The running host keeps the module it already imported,
+  so the session that made the edit cannot see it. Touching `cordis.patch.yml` only redraws the patch
+  layer, and restarting is the user's action, never the agent's.
+- **The type check is deliberately non-strict, and strict is separate work.** `strict:false` reports zero
+  errors across lib and scripts today; flipping it on for lib alone measured 583 errors, most of them
+  null-versus-undefined plumbing rather than wrong behaviour. Strictness rises file by file.
+- **The three levels cost differently.** Levels 2 and 3 read a plan and count files and bytes without
+  opening one - 1.8 s for six projects here. The full graph reading is 41 s, and it sits behind `deep`
+  for the caller who asked on purpose.
+- **Three kinds of broken record, three lists, never merged.** `missing` is a path that is gone,
+  `unverified` is a path that exists and does not do what the plan says, `conflicts` is the plan
+  contradicting itself. The first two ask for a change to the code, the third for a change to the plan.
+- **The index is not one of the files it counts.** All three walks skip the name `writeIndex` produces,
+  because the file lives inside the directory it describes and would otherwise carry its own size into
+  every reading.
 
 ## How it is judged
 
