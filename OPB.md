@@ -116,6 +116,15 @@ estimate: `op=status` reports the heap ceiling this process actually has, the me
 how many that holds and how many are here now, plus the launch flag that would raise the ceiling, since the
 plugin cannot raise its own.
 
+The overview you are reading is checked against the plan rather than trusted. It carries one
+machine-written line naming a fingerprint of the goals the plan held when the page was written, and
+`op=opb` reports `match`, `drift` or `unrecorded` against the plan on disk. That line is deliberately not
+a timestamp: the overview lives inside the project it describes, so editing it moves the index's numbers
+and a timestamp comparison never converges - the first version of this check did exactly that and was
+removed. Editing the line by hand without writing the sentences a new goal deserves is the drift it
+exists to catch, which is why the tool reports a mismatch and never repairs it: a repair would erase the
+only evidence that something was added and nothing was said about it.
+
 A second engine was measured and not built. What is left after the cache is a linear walk over records
 already in memory, and a C or Go pass would move that walk out of the process rather than shorten it, at the
 cost of the one property this plugin is shaped around: no build step, no dependency, the host imports one
@@ -203,3 +212,7 @@ The facts this project knows and never wrote down anywhere else. Each one has be
    section: what this project knows and never wrote down elsewhere.
 5. `scripts/check-consistency.mjs` - the gate that catches documentation that has drifted from code. It is
    also the best description of the invariants, because every check in it failed at least once.
+
+<!-- plan-fingerprint: 5b850a8348136f18 - which goals this page was written against. `op=opb` compares it
+     with `design/PLAN.json` and reports a plan that moved since. Leave it when you edit the prose; rewrite
+     it only after writing the sentences a new goal deserves. -->

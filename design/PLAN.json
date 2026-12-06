@@ -564,6 +564,25 @@
         "scripts/test-regressions.mjs",
         "scripts/selfcheck.mjs"
       ]
+    },
+    {
+      "id": "opb-drift",
+      "title": "The overview and the plan can be compared, and the comparison converges",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [],
+      "source": "lib/project-map.js",
+      "notes": "The overview is written once and read many times, so it goes stale without anyone noticing: this session grew the plan from twenty-one goals to twenty-nine and the page's Blueprints section still described the earlier shape. The first attempt at a freshness check compared file timestamps, and opbStatus still carries the note explaining why that was wrong - the overview lives inside the project it describes, so writing it moves the index's numbers and the index stays newer for ever. A prompt that is always true is not a prompt. What converges is a fingerprint of the plan's shape: sorted goal ids and a count, hashed to sixteen hex characters, written into the page by renderOpbSkeleton and compared by opbStatus. It changes when a goal is added or removed and at no other time. Four states, each an answer rather than a silence: match, drift (the plan moved and nobody wrote the sentence), unrecorded (an older or hand-written page with no line to compare), and unknown (a caller that did not pass the plan asked only what is in the file). The tool reports and never repairs the line, because rewriting it without writing the sentences a new goal deserves is exactly the drift it exists to catch. The regression walks all four: a fresh page matches, a plan that grew drifts with both fingerprints named, restoring the plan converges again, and a page with the line removed reads unrecorded. This project's own OPB.md carries the line now, so the check is not a feature nobody uses.",
+      "touches": [
+        "lib/project-map.js",
+        "lib/index.js",
+        "scripts/test-regressions.mjs",
+        "OPB.md"
+      ],
+      "verifiedBy": [
+        "scripts/test-regressions.mjs"
+      ]
     }
   ],
   "sections": [
@@ -588,7 +607,7 @@
     "summary": "Twenty-five capability surfaces are done and the release root stays active. All three index levels have a page and now reach each other, the drawing puts the plan on the code instead of beside it, a library read costs its parse once per process rather than once per call, and a verify call quotes the job before doing it. What is deliberately not built is written down with the number that would reopen it.",
     "asOf": "2026-12-06",
     "metrics": {
-      "goalsDone": 28,
+      "goalsDone": 29,
       "goalsOpen": 1
     }
   },

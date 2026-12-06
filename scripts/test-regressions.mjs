@@ -516,6 +516,31 @@ try {
   const forced = await call("library_project", { op: "opb", root: alpha, write: true, force: true });
   assert.equal(forced.ok, true, "and force=true replaces it");
 
+  // The overview and the plan can drift apart, and unlike the timestamp comparison this replaced, a
+  // fingerprint converges: the skeleton writes a digest of the plan's shape into the page and op=opb
+  // compares it with the plan on disk. A plan that grew without a sentence being written about it is the
+  // drift worth naming. The tool reports it and never repairs the line - rewriting the line without the
+  // sentence is the drift itself.
+  assert.match(plannedOpb.skeleton, /plan-fingerprint: [0-9a-f]{16}/, "the skeleton records the plan it was written against");
+  assert.equal(wroteOpb.opb.fingerprint.state, "match", "a page the tool just wrote matches the plan");
+  assert.equal(wroteOpb.opb.fingerprint.recorded, wroteOpb.opb.fingerprint.current);
+
+  plant(alpha, [{ id: "one", title: "1", status: "done" }, { id: "four", title: "4", status: "open" }]);
+  const driftedOpb = await call("library_project", { op: "opb", root: alpha });
+  assert.equal(driftedOpb.opb.fingerprint.state, "drift", "a plan that grew is reported as drift");
+  assert.notEqual(driftedOpb.opb.fingerprint.recorded, driftedOpb.opb.fingerprint.current, "with both fingerprints named");
+
+  plant(alpha, [{ id: "one", title: "1", status: "done" }]);
+  const restored = await call("library_project", { op: "opb", root: alpha });
+  assert.equal(restored.opb.fingerprint.state, "match", "and it converges once the plan is the one the page describes");
+
+  // A page written by hand, or by an older version, has no line to compare. That is its own answer rather
+  // than a silent pass: "unrecorded" says the question cannot be asked of this file.
+  const opbFile = path.join(alpha, "OPB.md");
+  fs.writeFileSync(opbFile, fs.readFileSync(opbFile, "utf8").replace(/<!--\s*plan-fingerprint:[\s\S]*?-->/, ""), "utf8");
+  const handwritten = await call("library_project", { op: "opb", root: alpha });
+  assert.equal(handwritten.opb.fingerprint.state, "unrecorded", "a page without the line says so instead of claiming a match");
+
   // The index reports when it was written, from the filesystem rather than from the field it recorded: the
   // recorded time says when the reading was taken, the file's own time says when it last changed, and only
   // the second can be compared with another file to say which came first. Whether that makes the overview

@@ -117,7 +117,13 @@ dsh plugin --profile web update mega-index-map
   overview of what the project is and what it is meant to become. The order is fixed: a complete
   level-1 index first (`op=map write=true`), the overview second, because an OPB composed without one
   describes the project someone remembers rather than the one on disk. `op=opb` writes the starting page
-  and refuses while the index is absent or plan-only.
+  and refuses while the index is absent or plan-only. The page it writes carries one machine-written line,
+  a fingerprint of the plan's shape, and every later `op=opb` compares it with the plan on disk: `match`,
+  `drift` (the plan moved and the page was not rewritten), `unrecorded` (an older or hand-written page with
+  no line to compare), or `unknown` (the caller did not pass the plan). It was a timestamp comparison
+  first, and that never converged - the page lives inside the project it describes, so every edit to it
+  moved the index's numbers and the index stayed newer for ever. A fingerprint of the goals changes when a
+  goal is added and at no other time, which is the question worth asking.
 
 ### First run: mine the history before claiming to be installed
 
