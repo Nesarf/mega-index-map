@@ -22,6 +22,13 @@ Three layers, each answering a different question, each named `PROJECT INDEX-L<l
 - **Level 2** - one workspace. Which projects it answers for, how each one is doing, and where the record
   and the disk disagree. Acceptance: the index is accurate enough to be trusted without re-listing the
   directories, and it carries enough about size to make resource decisions.
+
+  A workspace does not have to contain its projects, and on this machine it does not: each project sits in
+  its own directory at the drive root, while the workspace directories hold session debris and nothing
+  else. So a level-2 list is built from two sources - the projects declared for it and the ones found under
+  it - and a project that belongs to no workspace is carried separately at level 3 rather than left off the
+  map. An empty project list under a workspace path is therefore a fact about that path, not a failure of
+  the reading; the six projects here are all of that kind.
 - **Level 3** - the whole host. Every workspace, taken from the session store rather than from a
   hand-kept document, with the projects that belong to no workspace reported separately. Acceptance: it
   stays current without anyone maintaining it, and it interoperates with the rest of the Library rather
