@@ -60,7 +60,7 @@ The mapping, so the retirement is a checklist and not a wish:
 | `goals[].title` | Blueprints, in prose |
 | `goals[].status` | Where it stands (a person) plus the index (what the code contains) |
 | `goals[].files` | the index - existence and dependency edges, measured |
-| `goals[].after` | Blueprints, as stated order |
+| `goals[].after` | Blueprints, as stated order; the index holds that order against the statuses and reports a cycle or a done goal behind an unfinished one |
 | `goals[].verifiedBy` | How it is judged (the suites) plus the index (which test files exist) |
 | `sections` | the five sections of this page |
 | `conventions` | not yet placed - see below |
@@ -81,6 +81,14 @@ Known state worth carrying forward: the plugin module is loaded once by the host
 `lib/index.js` is not visible to the session that made it - a restart is required, and that is the user's
 action. Levels 2 and 3 are cheap because they read plans and count files; the full reading sits behind
 `deep` and costs about twenty times more.
+
+The plan is held against itself as well as against the disk. `after` declares which goal comes first and
+`status` declares what is finished, and the two can contradict each other in a way no file settles: a
+cycle, where neither of two goals can be first, and a goal marked done while the one it waited for is not.
+Both are reported under `conflicts`, which sits beside `missing` (a path the plan names is gone) and
+`unverified` (a path is there and does not do what the plan says). The first two ask for a change to the
+code and the third for a change to the plan, so they are never merged into one list. Measured on the six
+plans on this machine: no conflicts.
 
 ## How it is judged
 

@@ -335,6 +335,25 @@
       "verifiedBy": [
         "scripts/test-regressions.mjs"
       ]
+    },
+    {
+      "id": "after-order",
+      "title": "The plan's own ordering is held against the plan's own status",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "project-assessment"
+      ],
+      "source": "design/PLAN.json",
+      "notes": "after declares which goal has to come first and status declares what is finished, so two shapes make both claims impossible at once: an ordering cycle, where neither of two goals can be first, and a goal marked done while the one it waited for is not. Neither is settled by a path on disk, so both are reported under conflicts - beside missing (a named path is gone) and unverified (a path is there and does not do the job), and deliberately not merged with either. The evidence is the file's own sentences, so a reader who sees a conflict has to change the plan while the other two ask for a change to the code. A goal that is blocked or active counts as not done. Measured on six plans on this machine 2026-12-06: zero conflicts, and a fixture carrying a ring and an out-of-order pair reports both.",
+      "touches": [
+        "lib/project-map.js",
+        "scripts/test-regressions.mjs"
+      ],
+      "verifiedBy": [
+        "scripts/test-regressions.mjs"
+      ]
     }
   ],
   "sections": [
@@ -356,10 +375,10 @@
     }
   },
   "status": {
-    "summary": "Seventeen capability surfaces are done and the release root stays active; the index now has three named levels - one project, one workspace, and every workspace this host has run in - and levels 2 and 3 report what is declared against what is on disk.",
-    "asOf": "2026-11-28",
+    "summary": "Eighteen capability surfaces are done and the release root stays active; the index now has three named levels - one project, one workspace, and every workspace this host has run in - and the plan it reads is held against itself as well as against the disk, with a cycle in after or a done goal standing behind an unfinished one reported under conflicts.",
+    "asOf": "2026-12-06",
     "metrics": {
-      "goalsDone": 17,
+      "goalsDone": 18,
       "goalsOpen": 1
     }
   },
@@ -450,6 +469,15 @@
         "lib/project-map.js"
       ],
       "note": "Every field here is either measurable or intent. The measurable half - which files exist, which suite judges them, what state the code is in - belongs to the level-1 index, which is measured rather than maintained. The intent half - what the project is for and in what order - belongs to OPB.md, which a person writes and reviews. A hand-kept plan is the one layer that drifts silently, and it drifts because it duplicates what one of the other two already knows. What blocks the retirement is small and specific: the conventions section of this file has no home yet, because the OPB has five sections and none of them is for facts a project knows and never wrote down. Order: add that section to OPB.md, confirm the index supplies every measurable field, then delete this file and stop reading it. Until then it stays."
+    },
+    {
+      "id": "three-lists",
+      "title": "Three kinds of broken record, three lists, and they are never merged",
+      "where": [
+        "lib/project-map.js",
+        "scripts/test-regressions.mjs"
+      ],
+      "note": "missing means a path the plan names is not there. unverified means a path is there and does not do what the plan says it does - a suite that cannot reach the goal it claims to judge. conflicts means the plan contradicts itself: an ordering cycle in after, or a goal marked done while the one it waited for is not. The first two ask for a change to the code and the third asks for a change to the plan, so merging them into one list would make the reader guess which kind of answer they have. A check with no exceptions is one a reader can predict, which is why the two known false positives in unverified - a suite that concatenates a dynamic import, and one that enumerates a directory with readdirSync - are reported rather than special-cased away."
     }
     ]
   }

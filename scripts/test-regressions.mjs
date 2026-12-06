@@ -225,6 +225,41 @@ try {
   }), "utf8");
   const healthy = await call("library_project", { op: "plan", root: cleanPlan });
   assert.deepEqual(healthy.plan.missing, [], "a plan whose every path exists reports nothing missing");
+  assert.deepEqual(healthy.plan.conflicts, [], "and one in order reports nothing conflicting");
+
+  // The plan contradicting itself: `after` says which goal comes first and `status` says what is
+  // finished, so two shapes make both claims impossible at once. No file can settle either one, which
+  // is why they are reported under `conflicts` rather than `missing` or `unverified` - the answer here
+  // is a change to the plan, and the other two ask for a change to the code.
+  let contradictionCase = 0;
+  const contradiction = (goals) => {
+    const where = path.join(home, "contradiction-" + (contradictionCase += 1));
+    fs.mkdirSync(path.join(where, "design"), { recursive: true });
+    fs.writeFileSync(path.join(where, "design", "PLAN.json"), JSON.stringify({ title: "fixture", goals }), "utf8");
+    return where;
+  };
+  const ring = await call("library_project", { op: "plan", root: contradiction([
+    { id: "a", title: "A", status: "open", after: ["b"] },
+    { id: "b", title: "B", status: "open", after: ["a"] },
+  ]) });
+  assert.deepEqual(ring.plan.conflicts, [{ kind: "afterCycle", goal: "a", path: "a -> b -> a" }],
+    "an ordering cycle is reported once, as the ring a reader can follow");
+
+  const outOfOrder = await call("library_project", { op: "plan", root: contradiction([
+    { id: "first", title: "F", status: "blocked" },
+    { id: "second", title: "S", status: "done", after: ["first"] },
+  ]) });
+  assert.deepEqual(outOfOrder.plan.conflicts, [{ kind: "afterOrder", goal: "second", path: "first (blocked) before second (done)" }],
+    "a goal finished while the one it waited for is not is reported");
+
+  // A goal that is only being worked on has not finished, so it is not a conflict. Without this case the
+  // two above would also pass if the check simply reported every ordering edge.
+  const stillGoing = await call("library_project", { op: "plan", root: contradiction([
+    { id: "first", title: "F", status: "done" },
+    { id: "second", title: "S", status: "active", after: ["first"] },
+    { id: "third", title: "T", status: "open", after: ["second"] },
+  ]) });
+  assert.deepEqual(stillGoing.plan.conflicts, [], "work in progress behind finished work is in order");
 
   // The templates are judged the same way a real plan is: each one must land in a fresh repository
   // and read back with an empty missing list, or the template itself is a broken record.
@@ -328,6 +363,103 @@ try {
   assert.ok(mapped.files > 0, "op=map counts files");
   assert.equal(mapped.plan && mapped.plan.total, 3, "op=map carries the plan network it found");
   assert.ok(Array.isArray(mapped.inventory.unmappedFiles), "op=map says what it could not reach");
+
+  // Level 2 and level 3, and the overview that is written FROM the index. The six exports these cover -
+  // workspaceMap, globalMap, writeIndex, piStatus, opbStatus, renderOpbSkeleton - were written for the
+  // three-level map and had no regression check at all, which is the wrong way round for code whose
+  // whole job is to answer "what is in this repository" without being believed on its own word.
+  const workspaceDir = path.join(home, "workspace");
+  const alpha = path.join(workspaceDir, "alpha");
+  const beta = path.join(workspaceDir, "beta");
+  const plant = (root, goals) => {
+    fs.mkdirSync(path.join(root, "design"), { recursive: true });
+    fs.writeFileSync(path.join(root, "index.js"), "export default 1;\n", "utf8");
+    fs.writeFileSync(path.join(root, "design", "PLAN.json"), JSON.stringify({ title: path.basename(root), goals }), "utf8");
+  };
+  plant(alpha, [{ id: "one", title: "1", status: "done" }]);
+  plant(beta, [{ id: "two", title: "2", status: "open" }, { id: "three", title: "3", status: "active", after: ["two"] }]);
+
+  const level2 = await call("library_project", { op: "workspace", root: workspaceDir });
+  assert.equal(level2.ok, true);
+  assert.equal(level2.label, "PROJECT INDEX-L2-workspace", "level 2 names itself after the workspace");
+  assert.deepEqual(level2.projects.map((p) => p.name).sort(), ["alpha", "beta"], "both projects under the root are found");
+  assert.equal(level2.summary.projects, 2);
+  assert.equal(level2.summary.goals, 3, "goal counts are summed from the plans");
+  assert.deepEqual(level2.summary.byStatus, { done: 1, open: 1, active: 1 }, "and split by state");
+  // The workspace directory was never a project itself: design/ is metadata, so the walk does not read
+  // it as one. Measured on a real repository where design/ was reported as its own project with 68 goals.
+  assert.equal(level2.projects.some((p) => p.name === "design"), false, "a metadata directory is not a project");
+
+  const level2Written = await call("library_project", { op: "workspace", root: workspaceDir, write: true });
+  assert.equal(level2Written.written, path.join(workspaceDir, "PROJECT INDEX-L2-workspace.json"), "level 2 writes under its own label");
+  const written2 = JSON.parse(fs.readFileSync(level2Written.written, "utf8"));
+  assert.equal(written2.op, "workspace", "the filed copy carries the reading it came from");
+  assert.ok(written2.generatedAt, "and a timestamp, so two readings can be told apart");
+
+  // A declared project that is not there is a record without a project, and it is reported rather than
+  // dropped: the workspace would otherwise look healthy while answering for something that is gone.
+  const level2Gaps = await call("library_project", { op: "workspace", root: workspaceDir, projects: path.join(home, "gone-project") });
+  assert.equal(level2Gaps.drift.missingOnDisk.length, 1, "a declared project that is not on disk is reported");
+
+  // Level 3 takes its workspace list from the session directory names. Decoding is a guess about an
+  // encoding - the dash that separates path components is the same character as a dash in a directory
+  // name - so a path that does not exist is reported rather than believed. Q: is not a drive here.
+  const encodedSessions = path.join(home, "encoded-sessions");
+  fs.mkdirSync(path.join(encodedSessions, "--Q-no-such-workspace--"), { recursive: true });
+  const level3 = await call("library_project", {
+    op: "global",
+    sessionsDir: encodedSessions,
+    projects: alpha,
+  });
+  assert.equal(level3.ok, true);
+  assert.equal(level3.label, "PROJECT INDEX-L3-DSH", "level 3 is the only name that comes from no path");
+  assert.equal(level3.workspaces.length, 1, "the session store names one workspace");
+  assert.equal(level3.workspaces[0].exists, false, "a decoded path that is not on disk is not believed");
+  // A project the Library knows and no workspace claimed still belongs on the map, which is the branch
+  // that keeps a real machine's projects visible when their directory was never used as a workspace.
+  assert.deepEqual(level3.standalone.map((p) => p.name).filter(Boolean), ["alpha"], "an unclaimed project is carried as standalone");
+  assert.equal(level3.totals.projects, 1, "and counted in the totals");
+
+  const level3Written = await call("library_project", { op: "global", sessionsDir: encodedSessions, projects: alpha, write: true });
+  assert.equal(level3Written.written, path.join(home, "PROJECT INDEX-L3-DSH.json"), "level 3 is filed with the host, not with a project");
+
+  // The order the two artifacts are produced in is the point of this block: an overview written before
+  // the index describes the project someone remembers, so the refusal comes first and it says what to do.
+  const tooEarly = await call("library_project", { op: "opb", root: alpha });
+  assert.equal(tooEarly.ok, false, "an OPB is refused before there is a complete index");
+  assert.match(tooEarly.error, /op=map write=true/, "and the refusal names the command that produces one");
+
+  const indexed = await call("library_project", { op: "map", root: alpha, write: true });
+  assert.equal(indexed.ok, true);
+  assert.equal(indexed.written, path.join(alpha, "PROJECT INDEX-L1-alpha.json"), "level 1 is filed in the project's own root");
+  assert.equal(indexed.opb.present, false, "no overview yet");
+
+  const plannedOpb = await call("library_project", { op: "opb", root: alpha });
+  assert.equal(plannedOpb.ok, true);
+  assert.equal(plannedOpb.pi.complete, true, "the file the map just wrote reads back as complete");
+  assert.deepEqual(plannedOpb.pi.missing, []);
+  for (const section of ["What this is", "Blueprints", "Where it stands", "How it is judged", "Where to start reading"]) {
+    assert.ok(plannedOpb.skeleton.includes("## " + section), `the skeleton carries the ${section} heading`);
+  }
+  assert.ok(plannedOpb.skeleton.includes("done"), "the skeleton counts the goals the plan already states");
+
+  const wroteOpb = await call("library_project", { op: "opb", root: alpha, write: true });
+  assert.equal(wroteOpb.written, path.join(alpha, "OPB.md"));
+  assert.deepEqual(wroteOpb.opb.missing, [], "the file it just wrote is a complete overview");
+  assert.ok(wroteOpb.opb.bytes > 0);
+
+  const overwrite = await call("library_project", { op: "opb", root: alpha, write: true });
+  assert.equal(overwrite.ok, false, "an existing overview is not replaced without being asked");
+  const forced = await call("library_project", { op: "opb", root: alpha, write: true, force: true });
+  assert.equal(forced.ok, true, "and force=true replaces it");
+
+  // An index that is present but plan-only is the shape the gate exists to catch: the file opens, the
+  // plan is in it, and the file and line counts are missing, which is exactly what a glance produces.
+  fs.writeFileSync(path.join(alpha, "PROJECT INDEX-L1-alpha.json"), JSON.stringify({ plan: { total: 1 } }), "utf8");
+  const partial = await call("library_project", { op: "opb", root: alpha });
+  assert.equal(partial.ok, false, "plan-only is not complete enough to write an overview from");
+  assert.equal(partial.pi.present, true, "but the file is reported as present rather than absent");
+  assert.ok(partial.pi.missing.includes("the file and line counts"), "and the refusal names the missing part");
 
   console.log("regressions OK");
 } finally {
