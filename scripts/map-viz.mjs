@@ -107,6 +107,19 @@ const goals = (plan.goals || []).map((g) => ({
   files: (g.files || []).map((f) => String(f).split("\\").join("/")),
 }));
 
+// What can be started now: a goal that is not done and whose every declared predecessor has finished. This
+// is the question an incoming session actually asks, and the plan already answers it. It is computed here
+// rather than in the page for one reason beyond tidiness: a statement about the plan has to be checkable
+// without a browser, and scripts/check-viz.mjs holds this list against the same rule from the outside. A
+// goal that is already active sorts first - it is the one to pick up, not a new one.
+const goalById = new Map(goals.map((g) => [g.id, g]));
+const doneIds = new Set(goals.filter((g) => g.status === "done").map((g) => g.id));
+const waitingOn = (g) => g.after.filter((a) => goalById.has(a) && !doneIds.has(a));
+const readyGoals = goals
+  .filter((g) => g.status !== "done" && waitingOn(g).length === 0)
+  .sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1))
+  .map((g) => ({ id: g.id, title: g.title, status: g.status, files: g.files.length }));
+
 const payload = {
   root,
   generatedAt: new Date().toISOString(),
@@ -119,6 +132,7 @@ const payload = {
   regions: regionList.sort((a, b) => b.lines - a.lines),
   edges,
   goals,
+  ready: readyGoals,
   goalEdges: plan.edges || [],
   unmapped: (view.inventory && view.inventory.unmappedFiles) || [],
 };
@@ -445,22 +459,17 @@ document.getElementById("summary").innerHTML = [
 const byStatus = {};
 for (const g of DATA.goals) byStatus[g.status] = (byStatus[g.status] || 0) + 1;
 
-// What can be started right now: a goal that is not done and whose every declared predecessor has
-// finished. This is the question an incoming session actually asks, and the plan already answers it - the
-// map only has to stop showing a list of names and show the ones that are unblocked. A goal that is already
-// active sorts first: it is the one to pick up, not a new one.
+// The unblocked list is computed in Node and carried in the payload, so this page only draws it. The two
+// helpers below stay because the plan list further down still needs them.
 const goalById = new Map(DATA.goals.map((g) => [g.id, g]));
 const doneIds = new Set(DATA.goals.filter((g) => g.status === "done").map((g) => g.id));
 const waitingOn = (g) => g.after.filter((a) => goalById.has(a) && !doneIds.has(a));
-const ready = DATA.goals
-  .filter((g) => g.status !== "done" && waitingOn(g).length === 0)
-  .sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1));
 
 const goalRow = (g, note) => '<div class="goal" data-goal="' + esc(g.id) + '" data-status="' + esc(g.status) + '">'
   + '<b>' + esc(g.title) + '</b><small>' + esc(g.id) + " - " + esc(g.status) + (note ? " - " + note : "") + '</small></div>';
 
-document.getElementById("next").innerHTML = ready.length
-  ? ready.slice(0, 20).map((g) => goalRow(g, g.files.length ? g.files.length + " files" : "")).join("")
+document.getElementById("next").innerHTML = DATA.ready.length
+  ? DATA.ready.slice(0, 20).map((g) => goalRow(g, g.files ? g.files + " files" : "")).join("")
   : '<div class="kv"><span>nothing unblocked</span><span>0</span></div>';
 
 const goalEl = document.getElementById("goals");

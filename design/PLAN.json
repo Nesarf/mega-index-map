@@ -369,7 +369,9 @@
       "touches": [
         "scripts/map-viz.mjs"
       ],
-      "verifiedBy": []
+      "verifiedBy": [
+        "scripts/check-viz.mjs"
+      ]
     },
     {
       "id": "map-levels-two-and-three",
