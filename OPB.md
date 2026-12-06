@@ -44,6 +44,33 @@ in git where it is shared.
 Not yet built: the renderers still draw statistics rather than the plan. A level-1 map can show 87 regions
 and still not show which goal is being worked on, and that is the next thing the map should say.
 
+**The plan file is meant to retire.** `design/PLAN.json` was the intermediate layer while the index could
+not state much on its own. Once the index is complete and this page covers what only a person can write,
+the plan has no independent content left: every field it carries is either measurable (which files exist,
+which suite judges them, what state the code is in) or intent (what it is for, in what order). The
+measurable half belongs to the index, which is measured rather than maintained; the intent half belongs to
+this page, which a person writes and reviews. A hand-kept plan is the one layer that drifts silently - a
+goal marked done, a path that moved, an `after` edge pointing at an id nobody renamed - and it drifts
+precisely because it duplicates what one of the other two already knows.
+
+The mapping, so the retirement is a checklist and not a wish:
+
+| PLAN.json | after retirement |
+| --- | --- |
+| `goals[].title` | Blueprints, in prose |
+| `goals[].status` | Where it stands (a person) plus the index (what the code contains) |
+| `goals[].files` | the index - existence and dependency edges, measured |
+| `goals[].after` | Blueprints, as stated order |
+| `goals[].verifiedBy` | How it is judged (the suites) plus the index (which test files exist) |
+| `sections` | the five sections of this page |
+| `conventions` | not yet placed - see below |
+
+The one thing still unplaced is `conventions`: the facts this project knows and never wrote down. They
+belong here, which is why a `## Conventions` section is the first thing to add before the plan can go.
+Retirement order: write that section, confirm the index supplies every measurable field, then delete the
+plan and stop reading it. Until all three hold, the plan stays and is still the thing a session reads
+first.
+
 ## Where it stands
 
 Version 0.6.0. The Library, the three index levels, the self-extending format library and session mining

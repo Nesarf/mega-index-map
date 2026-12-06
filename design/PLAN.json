@@ -440,6 +440,16 @@
         "tsconfig.json"
       ],
       "note": "Levels 2 and 3 read design/PLAN.json and count files and bytes; they do not open a single file, which is why they are cheap. Measured on this machine 2026-11-28: six projects read in 1.8 s shallow against 41 s through the full graph, because KID is 7711 files (30 s) and himeyuri 7149 (10 s). deep exists for the caller who asks on purpose. Level 3 decodes workspace names from the session directory names; the encoding cannot tell a dash in a directory name from a path separator, so every decoded path is checked against the disk and the ones that fail are reported as unresolved rather than believed - 7 of 23 on this machine failed for exactly that reason."
+    },
+    {
+      "id": "retire-the-plan",
+      "title": "This plan file retires once the index and the OPB together cover it",
+      "where": [
+        "OPB.md",
+        "design/PLAN.json",
+        "lib/project-map.js"
+      ],
+      "note": "Every field here is either measurable or intent. The measurable half - which files exist, which suite judges them, what state the code is in - belongs to the level-1 index, which is measured rather than maintained. The intent half - what the project is for and in what order - belongs to OPB.md, which a person writes and reviews. A hand-kept plan is the one layer that drifts silently, and it drifts because it duplicates what one of the other two already knows. What blocks the retirement is small and specific: the conventions section of this file has no home yet, because the OPB has five sections and none of them is for facts a project knows and never wrote down. Order: add that section to OPB.md, confirm the index supplies every measurable field, then delete this file and stop reading it. Until then it stays."
     }
     ]
   }
