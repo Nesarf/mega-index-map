@@ -374,13 +374,17 @@ try {
 
   // A specifier that resolves inside the project is a file the walk could not reach, not an outside
   // reference that went missing. Relative resolution starts at the referring file's own directory, so a
-  // root-level declaration named by a script one level down fails that resolution while the file is right
-  // there - which is exactly how check-isolation.mjs names this repository's own .isolation.local.json.
+  // root-level file named by a script one level down fails that resolution while being right there - which
+  // is exactly how check-isolation.mjs names this repository's own .isolation.local.json.
+  //
+  // The specifier is ./package.json rather than an invented name for a second reason: this very file is in
+  // the project, so whatever it names is read back as a reference from it. A name that only existed in the
+  // fixture would leave this repository reporting an unresolved path of its own making.
   fs.mkdirSync(path.join(project, "scripts"), { recursive: true });
-  fs.writeFileSync(path.join(project, "scripts", "judge.mjs"), 'loadFile(".local-declaration.json");\n', "utf8");
-  fs.writeFileSync(path.join(project, ".local-declaration.json"), "{}\n", "utf8");
+  fs.writeFileSync(path.join(project, "scripts", "judge.mjs"), 'loadFile("./package.json");\n', "utf8");
+  fs.writeFileSync(path.join(project, "package.json"), "{}\n", "utf8");
   const declared = await call("library_project", { op: "map", root: project, limit: 500 });
-  const inside = declared.outbound.items.find((i) => i.specifier === ".local-declaration.json");
+  const inside = declared.outbound.items.find((i) => i.specifier === "./package.json");
   assert.ok(inside, "the declaration is read as an outside-facing specifier");
   assert.equal(inside.insideProject, true, "and it resolves at the project root");
   assert.equal(inside.exists, false, "while resolving from the script's directory fails");
