@@ -486,6 +486,25 @@
       "verifiedBy": [
         "scripts/check-consistency.mjs"
       ]
+    },
+    {
+      "id": "map-partiality",
+      "title": "What the map could not see is named, in all three shapes it takes",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "project"
+      ],
+      "source": "lib/project-map.js",
+      "notes": "A partial map used to look exactly like a complete one, in three separate ways, and all three were the same fault: the walk knew it had not seen everything and said nothing. The limit stopped the walk at 20,000 files and buildMap discarded the fact, so `files` read as a census when it was a sample - invisible on any repository small enough to be a test fixture. A Windows junction answers isDirectory() false AND isFile() false, so a linked subtree was dropped in silence; measured on this machine, nine junctions at a drive root answer both false, and a project whose subprojects are links reads as an almost empty repository. And languagePlan was judged twice from two different measures, so one answer could carry both 'agree, both say c' and a drift sentence about the same declaration. Now everything the map could not see is carried: `truncated` with the limit that stopped it and the verdict leading with the word sample, `links` with the relative paths it declined to enter (following one would make a map of one project a map of two), `brokenLinks` counted apart from those because a subtree left outside and a target that is gone need different answers, and one judgement about the declared core instead of two that could disagree. The regression suite pins each shape: twelve files under a limit of five, a tmpdir project with a junction to a sibling tree of three files (files stays 3, links is 1, and the linked files stay out of the totals), and a plan declaring rust over a JavaScript fixture that must read drift in both the field and the sentence.",
+      "touches": [
+        "lib/project-map.js",
+        "scripts/test-regressions.mjs"
+      ],
+      "verifiedBy": [
+        "scripts/test-regressions.mjs"
+      ]
     }
   ],
   "sections": [
@@ -510,7 +529,7 @@
     "summary": "Twenty-five capability surfaces are done and the release root stays active. All three index levels have a page and now reach each other, the drawing puts the plan on the code instead of beside it, a library read costs its parse once per process rather than once per call, and a verify call quotes the job before doing it. What is deliberately not built is written down with the number that would reopen it.",
     "asOf": "2026-12-06",
     "metrics": {
-      "goalsDone": 25,
+      "goalsDone": 26,
       "goalsOpen": 1
     }
   },
