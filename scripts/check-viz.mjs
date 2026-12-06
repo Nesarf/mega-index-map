@@ -81,9 +81,45 @@ try {
     assert.ok(html.includes('id="' + id + '"'), "the page has the " + id + " element");
   }
 
+  // Levels 2 and 3 render cards rather than regions, and nothing had checked them either. The fixture is
+  // two projects with one finished goal each, so the card count is the project count and nothing has to be
+  // guessed from the machine this runs on.
+  function render(script, args, target) {
+    const run = spawnSync(process.execPath, [path.join(ROOT, "scripts", script), ...args, "--out", target], { encoding: "utf8" });
+    assert.equal(run.status, 0, script + " exits cleanly: " + String(run.stderr || "").slice(0, 400));
+    assert.ok(fs.existsSync(target), script + " writes the page it was asked for");
+    return fs.readFileSync(target, "utf8");
+  }
+
+  const workspace = path.join(outDir, "workspace");
+  for (const name of ["one", "two"]) {
+    fs.mkdirSync(path.join(workspace, name, "design"), { recursive: true });
+    fs.writeFileSync(path.join(workspace, name, "index.js"), "export default 1;\n", "utf8");
+    fs.writeFileSync(path.join(workspace, name, "design", "PLAN.json"),
+      JSON.stringify({ title: name, goals: [{ id: "a", title: "A", status: "done" }] }), "utf8");
+  }
+  const emptySessions = path.join(outDir, "sessions");
+  fs.mkdirSync(emptySessions, { recursive: true });
+  const cards = (page) => (page.match(/<article class="card">/g) || []).length;
+
+  const level2 = render("map-level.mjs", ["--level", "2", workspace], path.join(outDir, "l2.html"));
+  assert.equal(cards(level2), 2, "level 2 draws one card per project under the workspace");
+  assert.ok(level2.includes("PROJECT INDEX-L2-"), "and names itself after the workspace");
+  assert.ok(level2.includes("<h2>"), "each group carries a heading");
+
+  const twoProjects = path.join(workspace, "one") + "," + path.join(workspace, "two");
+  const level3 = render("map-level.mjs", ["--level", "3", "--sessions-dir", emptySessions, "--projects", twoProjects], path.join(outDir, "l3.html"));
+  assert.equal(cards(level3), 2, "level 3 draws the projects no workspace claims");
+  assert.ok(level3.includes("no workspace claims these"), "and says which group they are in");
+  assert.ok(level3.includes("PROJECT INDEX-L3-DSH"), "level 3 is named from the host, not from a path");
+
+  // The notice is the whole point of the third page's refusal to look half-empty in silence.
+  const bare = render("map-level.mjs", ["--level", "3", "--sessions-dir", emptySessions], path.join(outDir, "l3bare.html"));
+  assert.ok(bare.includes('class="notice"'), "a level-3 page with nothing declared says what is missing and how to add it");
+
   console.log("viz check OK - " + DATA.goals.length + " goal(s), " + DATA.ready.length + " unblocked, " +
     used.size + " state(s) styled, " + DATA.regions.length + " region(s), " +
-    (html.length / 1024).toFixed(1) + " KiB");
+    (html.length / 1024).toFixed(1) + " KiB; levels 2 and 3 draw " + cards(level2) + " and " + cards(level3) + " card(s)");
 } finally {
   fs.rmSync(outDir, { recursive: true, force: true });
 }

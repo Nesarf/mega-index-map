@@ -428,6 +428,21 @@ try {
   const level2Gaps = await call("library_project", { op: "workspace", root: workspaceDir, projects: path.join(home, "gone-project") });
   assert.equal(level2Gaps.drift.missingOnDisk.length, 1, "a declared project that is not on disk is reported");
 
+  // A directory is reported as unrecorded only when there is work inside it that nobody recorded. A folder
+  // of images is not a project someone forgot, and a gap reported on every reading stops being read - the
+  // entries that matter go with it. The three directories below differ only in what they hold, and the
+  // depth of 1 puts each of them at the level where the decision is made.
+  fs.mkdirSync(path.join(workspaceDir, "gallery"), { recursive: true });
+  fs.mkdirSync(path.join(workspaceDir, "drafts"), { recursive: true });
+  fs.mkdirSync(path.join(workspaceDir, "manual"), { recursive: true });
+  fs.writeFileSync(path.join(workspaceDir, "gallery", "cover.png"), "PNG", "utf8");
+  fs.writeFileSync(path.join(workspaceDir, "gallery", "plate.webp"), "RIFF", "utf8");
+  fs.writeFileSync(path.join(workspaceDir, "drafts", "notes.mjs"), "export default 1;\n", "utf8");
+  fs.writeFileSync(path.join(workspaceDir, "manual", "README.md"), "# notes\n", "utf8");
+  const shallow = await call("library_project", { op: "workspace", root: workspaceDir, depth: 1 });
+  assert.deepEqual(shallow.drift.unrecorded.map((d) => d.name).sort(), ["drafts", "manual"],
+    "source and documents count as work, images do not");
+
   // Level 3 takes its workspace list from the session directory names. Decoding is a guess about an
   // encoding - the dash that separates path components is the same character as a dash in a directory
   // name - so a path that does not exist is reported rather than believed. Q: is not a drive here.

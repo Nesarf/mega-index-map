@@ -365,7 +365,7 @@
         "project-index-levels"
       ],
       "source": "scripts/map-viz.mjs",
-      "notes": "The rendered map listed goal titles and drew regions. Its panel now leads with the goals that are unblocked - not done, and every after predecessor finished - with an already active goal sorted first, because the question a session opens the map with is what to pick up next. Every goal row is clickable: it dims every block the goal does not touch and outlines the ones it does, so the path list becomes something visible. The status colours were also wired to the names plans actually use - done, active, open, blocked - after being matched against doing and todo, which nothing writes. Measured on this repository 2026-12-06: 19 goals, 18 done, one unblocked, and every goal that names files lights at least one block. The renderer has no automated judge: the check is to open the page and look, which is stated rather than dressed up.",
+      "notes": "The rendered map listed goal titles and drew regions. Its panel now leads with the goals that are unblocked - not done, and every after predecessor finished - with an already active goal sorted first, because the question a session opens the map with is what to pick up next. Every goal row is clickable: it dims every block the goal does not touch and outlines the ones it does, so the path list becomes something visible. The status colours were also wired to the names plans actually use - done, active, open, blocked - after being matched against doing and todo, which nothing writes. Measured on this repository 2026-12-06: 19 goals, 18 done, one unblocked, and every goal that names files lights at least one block. The page is judged by scripts/check-viz.mjs, which renders it to a temporary directory and reads it back: every goal reaches it, every state the plan uses has a colour rule, and the unblocked list matches the rule it claims to implement.",
       "touches": [
         "scripts/map-viz.mjs"
       ],
@@ -384,12 +384,14 @@
         "map-answers-what-next"
       ],
       "source": "scripts/map-level.mjs",
-      "notes": "Level 1 has a 3D drawing of regions; levels 2 and 3 ask a different question - which projects does this workspace answer for, and which workspaces does this host have - so they get a page of cards instead. Each card carries the numbers that decide where an hour goes: files and bytes, a bar of goal states, whether the level-1 index and the overview are complete, and how many broken records the plan has. A drift section lists what the record and the disk disagree about rather than repairing it. Level 3 also reports when a workspace path is a link to another one, because that makes the same projects appear twice - measured on this machine 2026-12-06: E:/DSH is a junction to D:/DSH and E:/~Sayori~Sleeping~ to D:/~Sayori~Sleeping~, which put ten duplicate project rows into a listing of twenty-four. Measured: level 2 over this workspace plus two declared projects read 2 projects, 365 files, 88 goals; level 3 read 30 projects, 14410 files, 138 goals. The pages have no automated judge: the check is to open one and look, which is stated rather than dressed up.",
+      "notes": "Level 1 has a 3D drawing of regions; levels 2 and 3 ask a different question - which projects does this workspace answer for, and which workspaces does this host have - so they get a page of cards instead. Each card carries the numbers that decide where an hour goes: files and bytes, a bar of goal states, whether the level-1 index and the overview are complete, and how many broken records the plan has. A drift section lists what the record and the disk disagree about rather than repairing it. Level 3 also reports when a workspace path is a link to another one, because that makes the same projects appear twice - measured on this machine 2026-12-06: E:/DSH is a junction to D:/DSH and E:/~Sayori~Sleeping~ to D:/~Sayori~Sleeping~, which put ten duplicate project rows into a listing of twenty-four. Measured: level 2 over this workspace plus two declared projects read 2 projects, 365 files, 88 goals; level 3 read 30 projects, 14410 files, 138 goals. Both pages are judged by scripts/check-viz.mjs from a two-project fixture: one card per project, a heading per group, the group that carries projects no workspace claims, and the notice on a page that has nothing declared.",
       "touches": [
         "scripts/map-level.mjs",
         "lib/project-map.js"
       ],
-      "verifiedBy": []
+      "verifiedBy": [
+        "scripts/check-viz.mjs"
+      ]
     }
   ],
   "sections": [
