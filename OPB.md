@@ -41,8 +41,11 @@ what it is meant to become - so it is the part that can be reviewed, diffed and 
 needed together and live in different places on purpose: the index on disk where it is true, the overview
 in git where it is shared.
 
-Not yet built: the renderers still draw statistics rather than the plan. A level-1 map can show 87 regions
-and still not show which goal is being worked on, and that is the next thing the map should say.
+The rendered map now leads with what can be started. Its panel lists the goals that are unblocked - not
+done, and every goal they were waiting for finished - and each row dims the blocks the goal does not touch
+while outlining the ones it does, so "what is next" and "where is that in the tree" are one click apart.
+The 3D view itself still draws regions rather than goals: a goal is a span of files rather than a place,
+and the panel is where that reads clearly.
 
 **The plan file is meant to retire.** `design/PLAN.json` was the intermediate layer while the index could
 not state much on its own. Once the index is complete and this page covers what only a person can write,

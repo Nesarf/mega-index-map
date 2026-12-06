@@ -149,13 +149,15 @@ const html = `<!DOCTYPE html>
   .kv { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
   .kv span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
   .kv span:first-child { color: var(--dim); }
-  .goal { padding: 4px 6px; border-left: 2px solid var(--line); margin: 3px 0; }
+  .goal { padding: 4px 6px; border-left: 2px solid var(--line); margin: 3px 0; cursor: pointer; }
   .goal[data-status="done"] { border-left-color: #4ec9a0; }
-  .goal[data-status="doing"] { border-left-color: var(--accent); }
+  .goal[data-status="active"] { border-left-color: var(--accent); }
   .goal[data-status="blocked"] { border-left-color: var(--dead); }
-  .goal[data-status="todo"] { border-left-color: var(--warn); }
+  .goal[data-status="open"] { border-left-color: var(--warn); }
+  .goal:hover, .goal.sel { background: #1a2430; }
   .goal b { display: block; font-weight: 600; color: var(--text); }
   .goal small { color: var(--dim); }
+  .goal[data-status="done"] b { color: var(--dim); font-weight: 400; }
   #hint {
     position: absolute; left: 12px; bottom: 10px; color: var(--dim); font-size: 11px;
     pointer-events: none; text-shadow: 0 1px 2px #000;
@@ -176,6 +178,8 @@ const html = `<!DOCTYPE html>
 <div id="panel">
   <h1 id="title"></h1>
   <div id="summary"></div>
+  <h2>Next</h2>
+  <div id="next"></div>
   <h2>Plan</h2>
   <div id="goals"></div>
   <h2>Verdict</h2>
@@ -274,6 +278,8 @@ function shade(rgb, f) {
 
 // ---- draw ----
 let hitBoxes = [];
+// The region keys the selected goal touches, or null when nothing is selected.
+let lit = null;
 
 function draw() {
   ctx.clearRect(0, 0, W, H);
@@ -336,7 +342,10 @@ function drawFloor(y) {
 }
 
 function drawBlock(r) {
-  const rgb = colorOf(r.language);
+  // A selected goal dims everything it does not touch, so "which of these blocks are mine" is answered by
+  // looking rather than by reading a path list. lit is null until something is chosen.
+  const on = !lit || lit.has(r.key);
+  const rgb = on ? colorOf(r.language) : [34, 42, 52];
   const h = r.h, w = r.w, d = r.w;
   const x = r.x, y = r.y, z = r.z;
 
@@ -369,8 +378,8 @@ function drawBlock(r) {
   for (let i = 1; i < 4; i++) ctx.lineTo(T[i].x, T[i].y);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = "rgba(0,0,0,0.35)";
-  ctx.lineWidth = 0.7;
+  ctx.strokeStyle = lit && lit.has(r.key) ? "#ffd479" : "rgba(0,0,0,0.35)";
+  ctx.lineWidth = lit && lit.has(r.key) ? 1.8 : 0.7;
   ctx.stroke();
 
   const cx = (T[0].x + T[2].x) / 2;
@@ -435,13 +444,63 @@ document.getElementById("summary").innerHTML = [
 
 const byStatus = {};
 for (const g of DATA.goals) byStatus[g.status] = (byStatus[g.status] || 0) + 1;
+
+// What can be started right now: a goal that is not done and whose every declared predecessor has
+// finished. This is the question an incoming session actually asks, and the plan already answers it - the
+// map only has to stop showing a list of names and show the ones that are unblocked. A goal that is already
+// active sorts first: it is the one to pick up, not a new one.
+const goalById = new Map(DATA.goals.map((g) => [g.id, g]));
+const doneIds = new Set(DATA.goals.filter((g) => g.status === "done").map((g) => g.id));
+const waitingOn = (g) => g.after.filter((a) => goalById.has(a) && !doneIds.has(a));
+const ready = DATA.goals
+  .filter((g) => g.status !== "done" && waitingOn(g).length === 0)
+  .sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1));
+
+const goalRow = (g, note) => '<div class="goal" data-goal="' + esc(g.id) + '" data-status="' + esc(g.status) + '">'
+  + '<b>' + esc(g.title) + '</b><small>' + esc(g.id) + " - " + esc(g.status) + (note ? " - " + note : "") + '</small></div>';
+
+document.getElementById("next").innerHTML = ready.length
+  ? ready.slice(0, 20).map((g) => goalRow(g, g.files.length ? g.files.length + " files" : "")).join("")
+  : '<div class="kv"><span>nothing unblocked</span><span>0</span></div>';
+
 const goalEl = document.getElementById("goals");
 goalEl.innerHTML = Object.entries(byStatus).map(([s, n]) =>
   '<div class="kv"><span>' + s + '</span><span>' + n + '</span></div>').join("")
-  + DATA.goals.slice(0, 60).map((g) =>
-    '<div class="goal" data-status="' + g.status + '"><b>' + esc(g.title) + '</b>'
-    + '<small>' + g.id + " - " + g.status + (g.files.length ? " - " + g.files.length + " files" : "") + '</small></div>'
-  ).join("");
+  + DATA.goals.map((g) => {
+    const waits = waitingOn(g);
+    return goalRow(g, waits.length ? "after " + waits.slice(0, 3).join(", ") : (g.files.length ? g.files.length + " files" : ""));
+  }).join("");
+
+// Which blocks a goal owns. A goal names files; a block is a region key. The match is a path prefix, and
+// the root region takes the files that sit at the top with no directory of their own.
+function regionKeysFor(goal) {
+  const keys = new Set();
+  for (const r of DATA.regions) {
+    if (r.key === "." || r.key === "") {
+      if (goal.files.some((f) => !f.includes("/"))) keys.add(r.key);
+      continue;
+    }
+    if (goal.files.some((f) => f === r.key || f.startsWith(r.key + "/"))) keys.add(r.key);
+  }
+  return keys;
+}
+
+let selected = null;
+document.getElementById("panel").addEventListener("click", (e) => {
+  const el = e.target.closest(".goal");
+  if (!el || !el.dataset.goal) return;
+  const goal = goalById.get(el.dataset.goal);
+  if (!goal) return;
+  if (selected === goal.id) {
+    selected = null;
+    lit = null;
+  } else {
+    selected = goal.id;
+    lit = regionKeysFor(goal);
+  }
+  for (const node of document.querySelectorAll(".goal")) node.classList.toggle("sel", node.dataset.goal === selected);
+  draw();
+});
 
 document.getElementById("verdict").innerHTML = DATA.assessment
   ? '<div class="kv"><span>verdict</span><span>' + esc(DATA.assessment.verdict) + '</span></div>'

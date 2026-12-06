@@ -354,6 +354,22 @@
       "verifiedBy": [
         "scripts/test-regressions.mjs"
       ]
+    },
+    {
+      "id": "map-answers-what-next",
+      "title": "The map answers what can be started now, not only what exists",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "project-index-levels"
+      ],
+      "source": "scripts/map-viz.mjs",
+      "notes": "The rendered map listed goal titles and drew regions. Its panel now leads with the goals that are unblocked - not done, and every after predecessor finished - with an already active goal sorted first, because the question a session opens the map with is what to pick up next. Every goal row is clickable: it dims every block the goal does not touch and outlines the ones it does, so the path list becomes something visible. The status colours were also wired to the names plans actually use - done, active, open, blocked - after being matched against doing and todo, which nothing writes. Measured on this repository 2026-12-06: 19 goals, 18 done, one unblocked, and every goal that names files lights at least one block. The renderer has no automated judge: the check is to open the page and look, which is stated rather than dressed up.",
+      "touches": [
+        "scripts/map-viz.mjs"
+      ],
+      "verifiedBy": []
     }
   ],
   "sections": [
@@ -375,10 +391,10 @@
     }
   },
   "status": {
-    "summary": "Eighteen capability surfaces are done and the release root stays active; the index now has three named levels - one project, one workspace, and every workspace this host has run in - and the plan it reads is held against itself as well as against the disk, with a cycle in after or a done goal standing behind an unfinished one reported under conflicts.",
+    "summary": "Nineteen capability surfaces are done and the release root stays active. The index has three named levels, the plan it reads is held against itself as well as against the disk, and the rendered map now leads with what can be started rather than with a list of names.",
     "asOf": "2026-12-06",
     "metrics": {
-      "goalsDone": 18,
+      "goalsDone": 19,
       "goalsOpen": 1
     }
   },
