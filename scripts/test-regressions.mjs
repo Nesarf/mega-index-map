@@ -622,6 +622,37 @@ try {
   assert.equal(wholeTree.assessment.facts.sampled, false);
   assert.ok(!/^sample of/.test(wholeTree.assessment.why), "and its verdict carries no sample qualifier");
 
+  // A directory that is a junction answers neither isDirectory nor isFile, so before this the walk skipped
+  // it without a word: measured on this machine, all nine junctions at a drive root answer both false, and a
+  // tree whose subprojects are links read as an almost empty project. Following them is not the fix - a link
+  // can point at another drive or back up the tree, which would make one map answer about two projects - so
+  // they are counted and named instead, and the files behind them stay out of the numbers.
+  const linkHome = path.join(home, "link-project");
+  const linkOutside = path.join(home, "link-outside");
+  fs.mkdirSync(path.join(linkHome, "design"), { recursive: true });
+  fs.mkdirSync(linkOutside, { recursive: true });
+  for (let i = 0; i < 3; i++) fs.writeFileSync(path.join(linkOutside, "asset" + i + ".js"), "x\n".repeat(4), "utf8");
+  for (let i = 0; i < 2; i++) fs.writeFileSync(path.join(linkHome, "own" + i + ".js"), "y\n".repeat(4), "utf8");
+  fs.writeFileSync(path.join(linkHome, "design", "PLAN.json"), JSON.stringify({ title: "link fixture", goals: [] }), "utf8");
+  let linked = false;
+  try {
+    fs.symlinkSync(linkOutside, path.join(linkHome, "linked"), "junction");
+    linked = true;
+  } catch {
+    // A platform or a policy that refuses to create one is stated rather than faked: an assertion that
+    // only ever runs on the author's machine is worse than one that says it was skipped.
+    console.log("regressions: junction case skipped - this platform refused to create one");
+  }
+  if (linked) {
+    const linkedMap = await call("library_project", { op: "map", root: linkHome, limit: 5000 });
+    assert.equal(linkedMap.links, 1, "a directory link is counted rather than walked into");
+    assert.deepEqual(linkedMap.linkSamples, ["linked"], "and named, so a reader can see which tree is outside");
+    assert.equal(linkedMap.files, 3, "the files behind the link are not counted as this project's own");
+    assert.equal(linkedMap.assessment.facts.unfollowedLinks, 1, "the assessment knows the map is partial");
+    assert.ok(linkedMap.assessment.because.some((b) => b.includes("directory link")),
+      "and says so in a sentence rather than in a field only a tool reads");
+  }
+
   console.log("regressions OK");
 } finally {
   fs.rmSync(home, { recursive: true, force: true });
