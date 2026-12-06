@@ -96,6 +96,25 @@ Known state worth carrying forward: the plugin module is loaded once by the host
 action. Levels 2 and 3 are cheap because they read plans and count files; the full reading sits behind
 `deep` and costs about twenty times more.
 
+A read of the library now costs its parse once per process rather than once per call. The real one is
+1,654,974 records across 813 MB in thirteen shards: 5.1 s to parse, and afterwards thirteen stat calls,
+which took `op=status` from 7.5 s cold to 1.7 s warm. Nothing is stored when the stamp taken before the
+read and the one taken after it disagree, so a write that lands mid-read is never cached as current, and
+the regression suite checks both directions - a write through the tool, and one pushed straight into the
+library file the way another process makes it. `op=verify` quotes the job before doing it: every reply
+carries `candidates` and a `cost` block naming the bound that stopped the pass and how many more calls the
+rest would take at that rate. The three rendered levels now reach each other, and the drawing puts the plan
+on the code rather than beside it - a flag per goal on the heaviest block it owns, an arc per `after` edge,
+and the heaviest blocks opened into their children up to `--detail`.
+
+A second engine was measured and not built. What is left after the cache is a linear walk over records
+already in memory, and a C or Go pass would move that walk out of the process rather than shorten it, at the
+cost of the one property this plugin is shaped around: no build step, no dependency, the host imports one
+file. The number that would reopen it is written down rather than remembered - a record count past five
+million, or any read-only tool still over three seconds with the cache warm. SQLite is the same decision at
+a different scale: `node:sqlite` is present on this machine, and adopting it would replace the write path,
+the shard layout, the fingerprint table and the encrypted blobs at once.
+
 The plan is held against itself as well as against the disk. `after` declares which goal comes first and
 `status` declares what is finished, and the two can contradict each other in a way no file settles: a
 cycle, where neither of two goals can be first, and a goal marked done while the one it waited for is not.
@@ -104,7 +123,7 @@ Both are reported under `conflicts`, which sits beside `missing` (a path the pla
 code and the third for a change to the plan, so they are never merged into one list. Measured on the six
 plans on this machine: no conflicts.
 
-**Language composition.** The measured shape is one language: 12,583 source lines of JavaScript, which is
+**Language composition.** The measured shape is one language: 13,129 source lines of JavaScript, which is
 everything this project counts as source. The plan declares no `languagePlan` block, so the assessment
 reports `agreement.state` of `undeclared` - a fact kept separate from `drift` on purpose, because a decision
 nobody wrote down and a decision the code has outgrown are different things to act on.

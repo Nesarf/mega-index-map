@@ -14,7 +14,7 @@
 // one go". Per-file weight is aggregated into its region, and the heaviest regions keep their
 // individual children up to --detail (default 40).
 
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, resolve, relative, join } from "node:path";
 import { buildMap, projectMap } from "../lib/project-map.js";
 
@@ -27,6 +27,12 @@ const root = resolve(process.argv[2] || process.cwd());
 const out = resolve(arg("--out", join(root, "design", "map.html")));
 const maxDepth = Number(arg("--depth", "3")) || 3;
 const detailLimit = Number(arg("--detail", "40")) || 40;
+// Upwards, to the level-2 or level-3 page this project sits under. The page has to be named by the caller
+// rather than guessed here: this file lives inside a project and cannot tell which workspace above it
+// claims the project, and a link to the wrong map is worse than no link at all. A path that is not there is
+// dropped rather than linked, so --up listing three pages and two of them rendered gives two working links.
+const upPages = String(arg("--up", "")).split(",").map((s) => s.trim()).filter(Boolean)
+  .map((p) => resolve(p)).filter((p) => existsSync(p));
 
 const map = buildMap(root, {});
 const view = projectMap(root, { op: "map" });
@@ -43,16 +49,27 @@ for (const node of map.nodes.values()) {
   if (parts.length < 2) continue; // a root-level file has no region of its own
   const key = parts.slice(0, Math.min(maxDepth, parts.length - 1)).join("/");
   if (!regions.has(key)) {
-    regions.set(key, { key, files: 0, lines: 0, languages: new Map(), tests: 0, bytes: 0 });
+    regions.set(key, { key, files: 0, lines: 0, languages: new Map(), tests: 0, bytes: 0, children: [] });
   }
   const row = regions.get(key);
   row.files += 1;
   row.lines += node.lines || 0;
   row.tests += node.test ? 1 : 0;
   row.bytes += node.bytes || 0;
+  // The individual files under this region, kept so a heavy block can be opened up below. A region is a
+  // claim about where code lives; --detail is the question of what is inside the heaviest ones, and that
+  // question cannot be answered from an aggregate.
+  row.children.push({ rel, lines: node.lines || 0, bytes: node.bytes || 0, test: !!node.test });
   const lang = node.language || "(unrecognised)";
   row.languages.set(lang, (row.languages.get(lang) || 0) + (node.lines || 0));
 }
+
+// A region is only opened up when it is heavy enough for the inside to matter. The bar is a share of the
+// heaviest region rather than a fixed line count, because a threshold that reads well on one project is
+// wrong on the next one: what makes a block worth opening is that it is big beside its neighbours.
+const HEAVY_SHARE = 0.12;
+let maxRegionLines = 1;
+for (const row of regions.values()) if (row.lines > maxRegionLines) maxRegionLines = row.lines;
 
 const regionList = [...regions.values()].map((row) => {
   let top = "(none)";
@@ -60,6 +77,13 @@ const regionList = [...regions.values()].map((row) => {
   for (const [lang, lines] of row.languages) {
     if (lines > topLines) { top = lang; topLines = lines; }
   }
+  // --detail is the answer to "what is inside this block": the heaviest regions carry their own children
+  // up to this many, largest first. Truncation is reported rather than hidden - a block drawn from 40 of
+  // its 900 files looks exactly like a block that has 40, unless the page says so.
+  const heavy = row.lines >= maxRegionLines * HEAVY_SHARE;
+  const kept = heavy
+    ? row.children.slice().sort((a, b) => b.lines - a.lines || (a.rel < b.rel ? -1 : 1)).slice(0, detailLimit)
+    : [];
   return {
     key: row.key,
     depth: row.key.split("/").length,
@@ -68,6 +92,13 @@ const regionList = [...regions.values()].map((row) => {
     tests: row.tests,
     language: top,
     languages: [...row.languages.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4),
+    fragments: kept.map((c) => ({
+      name: c.rel.split("/").slice(-1)[0],
+      lines: c.lines,
+      test: c.test,
+      share: row.lines ? c.lines / row.lines : 0,
+    })),
+    hidden: heavy ? row.children.length - kept.length : 0,
   };
 });
 
@@ -120,10 +151,46 @@ const readyGoals = goals
   .sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1))
   .map((g) => ({ id: g.id, title: g.title, status: g.status, files: g.files.length }));
 
+// Which goals touch which block. The page already dims a block when one of its goals is picked; this is
+// the other direction, so a hover can say what a block is *for* and not only how big it is. The rule is the
+// same prefix rule the click handler applies, kept in one place by being computed once, here.
+const touches = (goal, key) => (key === "." || key === ""
+  ? goal.files.some((f) => !f.includes("/"))
+  : goal.files.some((f) => f === key || f.startsWith(key + "/")));
+const regionGoals = {};
+for (const row of regionList) {
+  const owners = goals.filter((g) => touches(g, row.key));
+  if (owners.length) regionGoals[row.key] = owners.map((g) => g.id);
+}
+
+// A goal on the drawing needs a place. It does not get a coordinate of its own - that would be a second
+// layout claiming to be the same picture - it stands on the heaviest block it owns, so a goal and the code
+// it touches are drawn in one place. A goal that names no existing file gets no anchor and is listed in the
+// panel only, which is itself the fact worth seeing.
+const anchorOf = new Map();
+for (const goal of goals) {
+  const owned = regionList.filter((row) => touches(goal, row.key)).sort((a, b) => b.lines - a.lines);
+  if (owned.length) anchorOf.set(goal.id, owned[0].key);
+}
+const goalState = new Map(goals.map((g) => [g.id, g.status]));
+// The declared ordering, restricted to the pairs both of which can be drawn. A dependency whose other end
+// is not on the drawing belongs in the panel, not in a line to nowhere.
+const goalArcs = (plan.edges || [])
+  .filter((e) => e.kind === "after" && anchorOf.has(e.from) && anchorOf.has(e.to))
+  .map((e) => ({ from: e.from, to: e.to, fromKey: anchorOf.get(e.from), toKey: anchorOf.get(e.to) }));
+
 const payload = {
   root,
   generatedAt: new Date().toISOString(),
   counts: { files: view.files, lines: view.lines, edges: view.edges, tests: view.tests },
+  // What --detail actually did, so the flag can be held against its own promise from outside the page:
+  // how many blocks were opened, how many children were drawn, and how many were left out.
+  detail: {
+    limit: detailLimit,
+    regions: regionList.filter((r) => r.fragments.length).length,
+    fragments: regionList.reduce((n, r) => n + r.fragments.length, 0),
+    hidden: regionList.reduce((n, r) => n + r.hidden, 0),
+  },
   assessment: view.assessment ? {
     verdict: view.assessment.verdict,
     why: view.assessment.why || [],
@@ -133,7 +200,16 @@ const payload = {
   edges,
   goals,
   ready: readyGoals,
-  goalEdges: plan.edges || [],
+  // The plan drawn onto the code: which goals stand on which block, and the ordering lines between them.
+  // Both are carried rather than recomputed in the page so the same facts can be checked without a browser.
+  regionGoals,
+  goalArcs,
+  goalState: Object.fromEntries(goalState),
+  goalAnchor: Object.fromEntries(anchorOf),
+  up: upPages.map((p) => ({
+    label: String(p).split(/[\\/]/).pop(),
+    href: relative(dirname(out), p).split("\\").join("/"),
+  })),
   unmapped: (view.inventory && view.inventory.unmappedFiles) || [],
 };
 
@@ -159,6 +235,9 @@ const html = `<!DOCTYPE html>
     overflow-y: auto; padding: 14px; font-size: 12px;
   }
   #panel h1 { font-size: 13px; margin: 0 0 8px; color: var(--accent); font-weight: 600; }
+  #up { margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  #up a { color: var(--accent); text-decoration: none; font-size: 11.5px; }
+  #up a:hover { text-decoration: underline; }
   #panel h2 { font-size: 11px; margin: 16px 0 6px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
   .kv { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
   .kv span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -187,9 +266,10 @@ const html = `<!DOCTYPE html>
 <div id="stage">
   <canvas id="c"></canvas>
   <div id="tip"></div>
-  <div id="hint">drag to turn - wheel to zoom - hover a block for its region</div>
+  <div id="hint">drag to turn - wheel to zoom - hover a block for its region and its goals</div>
 </div>
 <div id="panel">
+  <div id="up"></div>
   <h1 id="title"></h1>
   <div id="summary"></div>
   <h2>Next</h2>
@@ -295,6 +375,13 @@ let hitBoxes = [];
 // The region keys the selected goal touches, or null when nothing is selected.
 let lit = null;
 
+const regionByKey = new Map(DATA.regions.map((r) => [r.key, r]));
+
+// The four states a plan writes, and a neutral for anything else. This map is the reason the stylesheet
+// rule below is written against the names plans actually use rather than against a guess.
+const STATE_COLOR = { done: "#4ec9a0", active: "#6fc3ff", blocked: "#ff6b6b", open: "#ffb35c" };
+function stateColor(s) { return STATE_COLOR[s] || "#8b9bb0"; }
+
 function draw() {
   ctx.clearRect(0, 0, W, H);
 
@@ -322,9 +409,58 @@ function draw() {
     ctx.stroke();
   }
 
+  // The plan's own ordering, drawn as arcs above the code. A dependency is an intent line rather than a
+  // structural one, so it is curved and coloured by state instead of sharing the roads the imports use.
+  if (zoom > LABEL_ZOOM) {
+    for (const arc of DATA.goalArcs) {
+      const A = regionByKey.get(arc.fromKey), B = regionByKey.get(arc.toKey);
+      if (!A || !B) continue;
+      const a = project(A.x, A.y - A.h, A.z);
+      const b = project(B.x, B.y - B.h, B.z);
+      const lift = 18 + Math.min(70, Math.hypot(b.x - a.x, b.y - a.y) * 0.16);
+      const dim = lit && !(lit.has(arc.fromKey) || lit.has(arc.toKey));
+      ctx.strokeStyle = dim ? "rgba(90,104,120,0.25)" : stateColor(DATA.goalState[arc.from] || "?");
+      ctx.globalAlpha = dim ? 1 : 0.55;
+      ctx.lineWidth = dim ? 0.8 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - lift, b.x, b.y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
   hitBoxes = [];
   for (const r of order) {
     drawBlock(r);
+  }
+
+  // Flags last, so a goal is never hidden behind the block it stands on.
+  if (zoom > LABEL_ZOOM) {
+    for (const r of order) {
+      const owners = DATA.regionGoals[r.key];
+      if (!owners || !owners.length) continue;
+      const on = !lit || lit.has(r.key);
+      const top = project(r.x, r.y - r.h, r.z);
+      owners.forEach((id, i) => {
+        const state = DATA.goalState[id] || "?";
+        const bx = top.x + i * 5 - (owners.length - 1) * 2.5;
+        const poleH = 16 + i * 7;
+        ctx.strokeStyle = on ? stateColor(state) : "rgba(90,104,120,0.4)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(bx, top.y);
+        ctx.lineTo(bx, top.y - poleH);
+        ctx.stroke();
+        ctx.fillStyle = on ? stateColor(state) : "rgba(90,104,120,0.4)";
+        ctx.beginPath();
+        ctx.moveTo(bx, top.y - poleH);
+        ctx.lineTo(bx + 9, top.y - poleH + 4);
+        ctx.lineTo(bx, top.y - poleH + 8);
+        ctx.closePath();
+        ctx.fill();
+      });
+    }
   }
 }
 
@@ -355,14 +491,9 @@ function drawFloor(y) {
   }
 }
 
-function drawBlock(r) {
-  // A selected goal dims everything it does not touch, so "which of these blocks are mine" is answered by
-  // looking rather than by reading a path list. lit is null until something is chosen.
-  const on = !lit || lit.has(r.key);
-  const rgb = on ? colorOf(r.language) : [34, 42, 52];
-  const h = r.h, w = r.w, d = r.w;
-  const x = r.x, y = r.y, z = r.z;
-
+// One box in the isometric view. Both a region slab and the --detail columns standing on its roof are
+// drawn by this, so a fragment cannot end up in a different projection from its parent.
+function drawBox(x, y, z, w, d, h, rgb, stroke) {
   // the four bottom corners and the four top ones, projected
   const B = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) =>
     project(x + sx * w / 2, y, z + sz * d / 2));
@@ -392,16 +523,48 @@ function drawBlock(r) {
   for (let i = 1; i < 4; i++) ctx.lineTo(T[i].x, T[i].y);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = lit && lit.has(r.key) ? "#ffd479" : "rgba(0,0,0,0.35)";
-  ctx.lineWidth = lit && lit.has(r.key) ? 1.8 : 0.7;
-  ctx.stroke();
+  if (stroke) {
+    ctx.strokeStyle = stroke.color;
+    ctx.lineWidth = stroke.width;
+    ctx.stroke();
+  }
+  return { cx: (T[0].x + T[2].x) / 2, cy: (T[0].y + T[2].y) / 2 };
+}
 
-  const cx = (T[0].x + T[2].x) / 2;
-  const cy = (T[0].y + T[2].y) / 2;
+// A column is only worth drawing once the view is close enough for it to be more than a smudge. That is
+// what makes this a level of detail rather than a drawing that happens to be dense at every distance.
+const DETAIL_ZOOM = 0.45;
+const LABEL_ZOOM = 0.3;
+
+function drawBlock(r) {
+  // A selected goal dims everything it does not touch, so "which of these blocks are mine" is answered by
+  // looking rather than by reading a path list. lit is null until something is chosen.
+  const on = !lit || lit.has(r.key);
+  const rgb = on ? colorOf(r.language) : [34, 42, 52];
+  const h = r.h, w = r.w, d = r.w;
+  const mine = !!(lit && lit.has(r.key));
+  const { cx, cy } = drawBox(r.x, r.y, r.z, w, d, h, rgb,
+    { color: mine ? "#ffd479" : "rgba(0,0,0,0.35)", width: mine ? 1.8 : 0.7 });
+
+  // --detail: a heavy block carries its own children as columns on the roof, tallest first. Without this
+  // the flag promised an inside view and drew nothing, which is worse than not offering the flag.
+  if (on && r.fragments && r.fragments.length && zoom > DETAIL_ZOOM) {
+    const n = r.fragments.length;
+    const span = d * 0.78;
+    const slot = span / n;
+    const cw = Math.max(1.5, Math.min(w * 0.62, slot * 0.72));
+    for (let i = 0; i < n; i++) {
+      const f = r.fragments[i];
+      const cz = r.z - span / 2 + slot * (i + 0.5);
+      const ch = 2 + f.share * h * 0.85;
+      drawBox(r.x, r.y - h, cz, cw, slot * 0.78, ch, f.test ? [78, 201, 160] : rgb, null);
+    }
+  }
+
   hitBoxes.push({ r, x0: cx - w / 2, y0: cy - h, x1: cx + w / 2, y1: cy + 10, cx, cy });
 
-  // a label only where it stays readable: the heavy regions
-  if (r.lines > maxLines * 0.18) {
+  // a label only where it stays readable: the heavy regions, and only while the view is close enough
+  if (r.lines > maxLines * 0.18 && zoom > LABEL_ZOOM) {
     ctx.fillStyle = "rgba(10,15,22,0.85)";
     ctx.font = "11px 'Segoe UI', system-ui, sans-serif";
     const label = r.key.split("/").slice(-1)[0];
@@ -432,11 +595,22 @@ window.addEventListener("mousemove", (e) => {
   }
   if (found) {
     const r = found.r;
+    let text = r.key + "\\n" + r.files + " files - " + r.lines.toLocaleString() + " lines"
+      + (r.tests ? " - " + r.tests + " tests" : "") + "\\n"
+      + r.languages.slice(0, 3).map(([l, n]) => l + " " + n).join(", ");
+    const owners = DATA.regionGoals[r.key] || [];
+    if (owners.length) {
+      text += "\\n" + owners.slice(0, 4).map((id) => id + " (" + (DATA.goalState[id] || "?") + ")").join(", ")
+        + (owners.length > 4 ? " +" + (owners.length - 4) : "");
+    }
+    if (r.hidden) {
+      text += "\\n" + r.fragments.length + " of " + (r.fragments.length + r.hidden)
+        + " file(s) drawn, biggest " + r.fragments[0].name + " at " + Math.round(r.fragments[0].share * 100) + "%";
+    }
     tip.style.display = "block";
     tip.style.left = (mx + 14) + "px";
     tip.style.top = (my + 10) + "px";
-    tip.textContent = r.key + "\\n" + r.files + " files - " + r.lines.toLocaleString() + " lines"
-      + (r.tests ? " - " + r.tests + " tests" : "") + "\\n" + r.languages.slice(0, 3).map(([l, n]) => l + " " + n).join(", ");
+    tip.textContent = text;
   } else {
     tip.style.display = "none";
   }
@@ -448,12 +622,15 @@ canvas.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 // ---- panel ----
-const regionByKey = new Map(DATA.regions.map((r) => [r.key, r]));
 document.getElementById("title").textContent = "map: " + (DATA.root.split(/[\\\\/]/).slice(-1)[0]);
+document.getElementById("up").innerHTML = DATA.up.map((u) =>
+  '<a href="' + esc(u.href) + '">up: ' + esc(u.label) + "</a>").join("");
 const c = DATA.counts;
 document.getElementById("summary").innerHTML = [
   ["files", c.files], ["lines", c.lines.toLocaleString()], ["edges", c.edges], ["tests", c.tests],
   ["regions", DATA.regions.length], ["goal files unmapped", DATA.unmapped.length],
+  ["blocks opened", DATA.detail.regions], ["columns drawn", DATA.detail.fragments],
+  ["files left out", DATA.detail.hidden],
 ].map(([k, v]) => '<div class="kv"><span>' + k + '</span><span>' + v + '</span></div>').join("");
 
 const byStatus = {};

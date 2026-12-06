@@ -565,6 +565,32 @@ try {
   assert.equal(undeclaredLanguage.languagePlan.agreement.state, "undeclared", "no block at all is its own state");
   assert.equal(undeclaredLanguage.languagePlan.declared, null);
 
+  // The library is read through a cache keyed by a stamp of the files it came from - without it every
+  // read-only call re-parsed the whole library, measured at 5.1 s for 814 MB on this machine. A cache on a
+  // read-modify-write store is only safe if nothing can be read stale, so both directions are checked here:
+  // a write through the tool, and a write made straight to the file the way another process makes it.
+  await call("library_index", { op: "status" });
+  const ownWrite = await call("library_record", {
+    type: "knowledge", name: "cache-warm-write", source: "cache-test",
+    summary: "written after a read had already cached the library",
+  });
+  assert.equal(ownWrite.ok, true, "a record is written after the cache is warm");
+  const sawOwnWrite = await call("library_query", { query: "cache-warm-write" });
+  assert.equal(sawOwnWrite.count, 1, "and the very next read sees it rather than the cached answer");
+
+  const diskIndex = path.join(home, "library", "index.json");
+  assert.ok(fs.existsSync(diskIndex), "the fixture library is a single file at this size");
+  const onDisk = JSON.parse(fs.readFileSync(diskIndex, "utf8"));
+  onDisk.objects.push({
+    id: "knowledge-outside-marker", type: "knowledge", name: "outside-writer", source: "cache-test",
+    description: "zzoutside", createdAt: new Date().toISOString(),
+  });
+  fs.writeFileSync(diskIndex, JSON.stringify(onDisk, null, 2), "utf8");
+  const sawOutside = await call("library_query", { query: "zzoutside" });
+  // The stamp is the whole point: mtime plus size per file, so a write this process never saw still moves
+  // it. A cache that failed this case would be the failure mode worse than being slow.
+  assert.equal(sawOutside.count, 1, "a record put in the library file by another process is not hidden by the cache");
+
   console.log("regressions OK");
 } finally {
   fs.rmSync(home, { recursive: true, force: true });

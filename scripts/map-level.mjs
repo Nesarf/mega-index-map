@@ -18,8 +18,8 @@
 // The cards are the point. A list of names does not say which project is nearly finished and which has not
 // started, and that difference is what decides where the next hour goes.
 
-import { writeFileSync, mkdirSync, readdirSync } from "node:fs";
-import { dirname, resolve, join, basename } from "node:path";
+import { writeFileSync, mkdirSync, readdirSync, existsSync } from "node:fs";
+import { dirname, resolve, join, basename, relative } from "node:path";
 import { decodeWorkspaceName, globalMap, opbStatus, piStatus, workspaceMap } from "../lib/project-map.js";
 
 function arg(flag, fallback) {
@@ -238,6 +238,19 @@ if (level === 3) {
 const allCards = groups.flatMap((g) => g.projects);
 const totals = summarise(allCards);
 const generatedAt = new Date().toISOString();
+// The destination has to be known before the page is built, not after: every cross-level link on this page
+// is written relative to where this file lands.
+const out = resolve(arg("--out", join(process.cwd(), pageTitle + ".html")));
+const OUT_DIR = dirname(out);
+
+// A link is written only to a page that is actually there. A card pointing at a level-1 page nobody has
+// rendered yet is a dead end dressed as a feature, so the absence is stated instead: "not rendered" is a
+// fact a reader can act on, and a broken href is a fact they have to discover by clicking.
+function pageLink(target, label, cls) {
+  const rel = relative(OUT_DIR, target).split("\\").join("/");
+  if (!existsSync(target)) return '<span class="miss" data-target="' + esc(rel) + '">' + esc(label) + " not rendered</span>";
+  return '<a class="' + (cls || "open") + '" href="' + esc(rel) + '">' + esc(label) + "</a>";
+}
 
 function esc(value) {
   return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -265,12 +278,30 @@ function cardHtml(card) {
     + flag("overview", card.opbComplete, card.opbPresent ? (card.opbMissing.length ? card.opbMissing.length + " section(s) missing" : "") : "absent")
     + (card.hasPlan ? "" : flag("plan", false, "no design/PLAN.json"))
     + (card.broken ? flag("broken records", card.broken === 0, String(card.broken)) : "")
-    + "</div></article>";
+    + "</div>"
+    // Downwards, to the page that answers "what is inside this project". A card is a summary; the level-1
+    // page is where the regions and the goals on them actually are.
+    + '<div class="links">' + pageLink(join(card.root, "design", "map.html"), "level 1 - regions and goals") + "</div>"
+    + "</article>";
 }
 
 const driftRows = drift
   ? Object.entries(drift).flatMap(([kind, list]) => (list || []).map((item) => ({ kind, item })))
   : [];
+
+// The three levels answer three different questions, and a reader standing on one can only use the other two
+// if there is a way to get there. Level 1 is entered from the cards below; this is the upward half. A level
+// that has not been rendered beside this page is named as missing rather than linked to nothing.
+const navLinks = [];
+if (level === 2) {
+  navLinks.push(pageLink(join(OUT_DIR, "PROJECT INDEX-L3-DSH.html"), "level 3 - this host", "nav"));
+}
+if (level === 3) {
+  for (const g of groups) {
+    if (!/^([A-Za-z]:[\\/]|[\\/])/.test(g.title)) continue;
+    navLinks.push(pageLink(join(g.title, "PROJECT INDEX-L2-" + basename(g.title) + ".html"), "level 2 - " + basename(g.title), "nav"));
+  }
+}
 
 const html = `<!DOCTYPE html>
 <html lang="en">
@@ -308,6 +339,11 @@ const html = `<!DOCTYPE html>
   .flag { font-size: 10.5px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--line); color: var(--dim); }
   .flag.yes { color: #4ec9a0; border-color: #2f5a4c; }
   .flag.no { color: var(--warn); border-color: #5a4527; }
+  .nav { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .links { margin-top: 7px; }
+  .nav a, .links a { color: var(--accent); text-decoration: none; font-size: 11.5px; }
+  .nav a:hover, .links a:hover { text-decoration: underline; }
+  .miss { color: var(--dim); font-size: 11px; opacity: .65; }
   table { border-collapse: collapse; font-size: 11.5px; margin-top: 8px; }
   th, td { text-align: left; padding: 3px 12px 3px 0; vertical-align: top; }
   th { color: var(--dim); font-weight: 500; }
@@ -320,6 +356,7 @@ const html = `<!DOCTYPE html>
 <header>
   <h1>${esc(pageTitle)}</h1>
   <p>${level === 3 ? "every workspace this host has run in" : "one workspace, every project it answers for"} - generated ${esc(generatedAt)}</p>
+  ${navLinks.length ? `<div class="nav">${navLinks.join("")}</div>` : ""}
 </header>
 <div class="totals">
   <div>projects<b>${totals.projects}</b></div>
@@ -347,7 +384,6 @@ ${driftRows.length ? `<section>
 </html>
 `;
 
-const out = resolve(arg("--out", join(process.cwd(), pageTitle + ".html")));
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, html, "utf8");
 console.log("level", level, "-", totals.projects, "project(s),", totals.files, "file(s),", totals.goals, "goal(s)");

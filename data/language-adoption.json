@@ -1,5 +1,5 @@
 {
-  "collectedAt": "2026-12-06T04:28:17.871Z",
+  "collectedAt": "2026-12-06T05:25:27.285Z",
   "source": "GitHub search API, repositories matching language:<name>",
   "note": "counts read from GitHub's search API while developing; mim reads this file and never the network. A language with no key here reports null, which means nobody counted it, not that nobody uses it.",
   "counts": {
@@ -93,6 +93,14 @@
     "wgsl": 537,
     "modula2": 474,
     "hip": 246,
-    "xonsh": 104
+    "xonsh": 104,
+    "julia": 97098,
+    "vbscript": 11453,
+    "gdscript": 265049,
+    "hcl": 705541,
+    "typst": 15394,
+    "protocol-buffer": 53786,
+    "plpgsql": 98076,
+    "opencl": 0
   }
 }

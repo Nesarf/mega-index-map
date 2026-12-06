@@ -392,6 +392,100 @@
       "verifiedBy": [
         "scripts/check-viz.mjs"
       ]
+    },
+    {
+      "id": "map-detail",
+      "title": "The heaviest blocks open up, and the plan is drawn on the code instead of beside it",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "map-levels-two-and-three"
+      ],
+      "source": "scripts/map-viz.mjs",
+      "notes": "Two faults, both of the kind that look like features. --detail was read into a variable and never used: the flag accepted a number and drew nothing, so a reader who passed it believed they had seen inside a block. And the drawing carried goals only in the side panel - no goal stood anywhere on the code, no ordering between two goals was visible, and a hover could not say what a block was for. Now the heaviest blocks carry their children as columns on their roof, largest first and capped by --detail, with the files left out counted rather than dropped in silence; each goal stands as a flag on the heaviest block it owns; an after edge is drawn as an arc between the two flags; and a hover names the goals that touch the block. Detail is a level of detail and not a fixed drawing: columns appear above a zoom of 0.45 and labels above 0.3. Measured on this repository 2026-12-06: 3 blocks opened and 22 columns drawn with 0 hidden at the default limit of 40, against 8 columns and 14 hidden at --detail 3; 21 goals placed on 11 blocks and 14 ordering arcs drawn. Judged by scripts/check-viz.mjs, which renders at two limits and holds the columns, the hidden counts, every anchor and every arc against the blocks they name.",
+      "touches": [
+        "scripts/map-viz.mjs"
+      ],
+      "verifiedBy": [
+        "scripts/check-viz.mjs"
+      ]
+    },
+    {
+      "id": "map-cross-links",
+      "title": "The three levels can be walked: each page links to the ones beside it",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "map-levels-two-and-three",
+        "map-detail"
+      ],
+      "source": "scripts/map-level.mjs, scripts/map-viz.mjs",
+      "notes": "Three pages answered three questions and none of them could reach the other two: a reader who opened the level-2 page had to already know where the level-1 page lived. A card now links down to its own project's level-1 page, level 2 offers the way up to level 3, level 3 offers a level-2 page per workspace, and the level-1 page takes --up naming the pages above it. A link is written only to a file that is actually there and the absence is stated otherwise - 'not rendered' is a fact a reader can act on, while a broken href is one they have to discover by clicking. --up drops a named path that is not there rather than promising it, which the check proves by passing two paths, one real and one not. Judged by scripts/check-viz.mjs from a fixture that renders a level-1 page for one of its two projects and leaves the other without one, so both halves of the rule are checked in a single pass.",
+      "touches": [
+        "scripts/map-level.mjs",
+        "scripts/map-viz.mjs"
+      ],
+      "verifiedBy": [
+        "scripts/check-viz.mjs"
+      ]
+    },
+    {
+      "id": "verify-cost",
+      "title": "op=verify quotes the job before the work, not after it",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "index"
+      ],
+      "source": "lib/index.js",
+      "notes": "A whole-library verify at five thousand records a call is 214 calls, and the reply only said how much was left once a call had finished - so the size of the job arrived long after a caller had committed to it. Every verify reply now carries candidates, measured before the first hash is taken, and a cost block: what this call moved, which bound stopped it (maxFiles, budget, or the end of the walk), and how many more calls the rest would take at that rate. rounds is derived from what the call actually moved rather than from maxFiles, because a pass stopped by the clock moves fewer records per call than one that filled the cap, and a projection that quietly assumes the cap is the number that makes a cost surprising. The block is declared in the tool output schema - the self-check caught it missing, which is the door that check exists to watch.",
+      "touches": [
+        "lib/index.js"
+      ],
+      "verifiedBy": [
+        "scripts/selfcheck.mjs"
+      ]
+    },
+    {
+      "id": "library-read-cache",
+      "title": "A read costs the parse once per process, not once per call",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "index"
+      ],
+      "source": "lib/index.js",
+      "notes": "Measured 2026-12-06: loadIndex parsed 814 MB across thirteen shards into 1.65 million records in 5.1 s, and every read-only tool paid that per call. The parsed library is kept now and keyed by the mtime plus size of each file, so a second read costs thirteen stats instead of a parse - measured 7.5 s down to 1.7 s for op=status, where the remainder is that op's own walk of 1.65 million records rather than the load. The stamp is taken twice, before and after the read, and nothing is cached when the two disagree: a write landing mid-read would otherwise be cached under the stamp of the files as they were beforehand, which is the one failure worse than being slow. Writers bypass the cache - updateIndex is the only door, it reads fresh, and it replaces the cache with what it wrote. Both directions are regression-checked in scripts/test-regressions.mjs: a write through the tool, and a record pushed straight into the library file the way another process would write it.",
+      "touches": [
+        "lib/index.js",
+        "scripts/test-regressions.mjs"
+      ],
+      "verifiedBy": [
+        "scripts/test-regressions.mjs"
+      ]
+    },
+    {
+      "id": "adoption-refresh",
+      "title": "The catalogue catches up with the count: five languages added, nine counted at last",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "language-catalogue"
+      ],
+      "source": "data/language-adoption.json, lib/index.js",
+      "notes": "Nine languages in the catalogue had no count, and five languages whose count clears the thousand mark had no row at all - a language nobody can ask about is one this tool silently answers absent to. Counted again 2026-12-06: Julia 97098 and VBScript 11453 filled in, and five new rows for GDScript 265049, HCL 705541, PL/pgSQL 98076, Protocol Buffer 53786 and Typst 15394, each with the tool names its users actually type. Deno, Bun and HMYR answer 422 from GitHub because they are not GitHub language names - the first two are written in TypeScript and the third is this machine's own - so they borrow a count rather than inventing one. OpenCL answers zero, which is GitHub filing OpenCL repositories under C and C++, and is recorded as measured rather than as an absence of users.",
+      "touches": [
+        "data/language-adoption.json",
+        "lib/index.js"
+      ],
+      "verifiedBy": [
+        "scripts/check-consistency.mjs"
+      ]
     }
   ],
   "sections": [
@@ -413,10 +507,10 @@
     }
   },
   "status": {
-    "summary": "Twenty capability surfaces are done and the release root stays active. All three index levels now have a page - the project, the workspace, the host - the plan it reads is held against itself as well as against the disk, and the rendered map leads with what can be started rather than with a list of names.",
+    "summary": "Twenty-five capability surfaces are done and the release root stays active. All three index levels have a page and now reach each other, the drawing puts the plan on the code instead of beside it, a library read costs its parse once per process rather than once per call, and a verify call quotes the job before doing it. What is deliberately not built is written down with the number that would reopen it.",
     "asOf": "2026-12-06",
     "metrics": {
-      "goalsDone": 20,
+      "goalsDone": 25,
       "goalsOpen": 1
     }
   },
@@ -525,6 +619,24 @@
         "scripts/test-regressions.mjs"
       ],
       "note": "PROJECT INDEX-L<level>-<subject>.json is skipped by all three walks - the dependency graph, the ledger and the size count - because it lives in the directory it describes. Counted, it would carry its own size, so every re-measurement would move the numbers even when nothing else did, and a repository would appear to gain a file the first time the tool ran in it. Measured on this repository 2026-12-06: 54 files with the rule, 55 without. The same fact is why the overview carries no freshness verdict: the page is inside the project too, so writing it changes the index that would be compared against it."
+    },
+    {
+      "id": "library-cache",
+      "title": "The library is parsed once per process, keyed by a stamp of its files",
+      "where": [
+        "lib/index.js",
+        "scripts/test-regressions.mjs"
+      ],
+      "note": "Reading this library costs a full parse of every shard: measured 2026-12-06 at 5.1 s and 814 MB across thirteen files, 1.65 million records, and every read-only tool paid that once per call. The parsed library is now kept and keyed by the mtime plus size of each file, so a read after the first costs a handful of stats - measured 7.5 s down to 1.7 s for op=status, and the 1.7 s that remains is that op's own walk over 1.65 million records rather than the load. The stamp is taken before and after the read and nothing is cached when the two disagree: a write landing mid-read would otherwise be cached under the stamp of the files as they were beforehand, which is the one failure worse than being slow. Writers bypass the cache entirely - updateIndex is the only door and it reads fresh - and both directions are checked by the regression suite, because a cache that hides another process's write would be worse than no cache at all."
+    },
+    {
+      "id": "no-second-engine",
+      "title": "A second engine was measured and not built, and the number that would reopen it",
+      "where": [
+        "lib/index.js",
+        "scripts/bench.mjs"
+      ],
+      "note": "A C or Go engine for the magic-number walk was proposed and deliberately not written. The walk is not what costs: after the parse cache the remaining 1.7 s in op=status is a linear pass over 1.65 million in-memory records, and a second language would not shorten that pass - it would move it out of the process, add a build step to a plugin whose whole shape is having none, and split one JSON library into two fixtures. What would reopen it is written down rather than remembered: a record count past five million, or any read-only tool still taking over three seconds with the cache warm. SQLite is the same decision at a different scale - node:sqlite is present on this machine (Node v24.20.0, DatabaseSync and StatementSync) and it would replace the write path, the shard layout, the fingerprint table and the encrypted blobs at once, which is not a change to make while the current shape answers in under two seconds."
     }
     ]
   }

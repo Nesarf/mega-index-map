@@ -44,7 +44,11 @@ dsh plugin --profile web update mega-index-map
   `gone` and `unreadable` stay separate findings, because a locked file is not a missing one. Read-only
   unless `confirm=true`, which also records the observed sha256 (how a baseline is established or
   refreshed); bounded by `maxFiles` and a time budget, with `after=<id>` as a cursor so a large library
-  walks in slices. Above `maxHashBytes` (default 16 MiB) a file is hashed by size plus a head and a tail
+  walks in slices. Every reply also carries `candidates` and a `cost` block: what this call moved, which
+  bound stopped it (`maxFiles`, the clock, or the end of the walk), and how many more calls the rest would
+  take at that rate - so the size of the job arrives before the work rather than after it. `rounds` is
+  derived from what the call actually moved rather than from `maxFiles`, because a pass stopped by the clock
+  moves fewer records per call than one that filled the cap. Above `maxHashBytes` (default 16 MiB) a file is hashed by size plus a head and a tail
   slice, and the result says `partial: true` rather than passing itself off as a full digest.
   `op=prune confirm=true` drops derived rows that no longer qualify - mined format leads seen fewer
   than `keepHits` times - so a rule tightened later can be applied to what is already recorded. A drive root is refused: an indexer that walks a whole
@@ -62,7 +66,7 @@ dsh plugin --profile web update mega-index-map
   missing. The unit is a language and the rows are its toolchain roles (compiler, interpreter, runtime,
   build, package, formatter, linter, LSP, test), because a compiler with no build system is not a
   toolchain and a language server on its own is installed far enough to confuse a search and not far
-  enough to build with. A hundred languages are catalogued; `op=scan` resolves the essential roles
+  enough to build with. 105 languages are catalogued; `op=scan` resolves the essential roles
   against `PATH` and answers ready / partial / absent - a `partial` row is the useful one, because it
   says "gradle is here but the Groovy runtime is not". `op=list` shows the catalogue without touching the
   disk, `language=<id>` narrows to one, `only=all` includes the absent. Nothing is executed: a version
@@ -217,9 +221,14 @@ test that matters" habit.
   that can be fingerprinted, addresses versus paths, internal consistency (duplicate keys, missing fields,
   a sensitive flag without a blob), and the last disk-side findings quoted from the append-only log with
   their timestamps - so seeing the whole library never means walking the disk again.
-- Measured cost at this machine's current scale - 11,649 objects, 6.0 MB index: a query takes about
-  51 ms, recording one object 156 ms (it rewrites the index), a rebuild 124 ms (0 conflicts, 0 duplicates),
-  and a status read 10 ms. At 5,000 objects the same three were 13 / 19 / 26 ms with a 2.3 MB index.
+- Measured cost on two libraries, because one number would hide the shape. A small one - 11,649 objects,
+  6.0 MB index: a query takes about 51 ms, recording one object 156 ms (it rewrites the index), a rebuild
+  124 ms, and a status read 10 ms. At 5,000 objects the same three were 13 / 19 / 26 ms with a 2.3 MB index.
+  And this machine's real one - 1,654,974 objects, 813 MB across 13 shards: a process pays the parse once,
+  5.1 s, and every read after that costs thirteen stats instead - `op=status` measured 7.5 s cold against
+  1.7 s warm, where the 1.7 s that remains is that op's own linear walk rather than the load. The cache is
+  keyed by the mtime and size of each file and stores nothing when the two stamps disagree, so a write from
+  another process is never hidden behind it; writers bypass it entirely.
   Back up or migrate with `library_export`. Those figures have a guard rail now: `npm run bench` measures the
   same four operations against a throwaway library, and `npm run bench:check` compares them with a
   committed baseline, allowing a wide multiple on purpose (this machine is shared, and the point is to catch
