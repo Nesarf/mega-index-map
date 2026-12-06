@@ -496,13 +496,13 @@
     },
     {
       "id": "retire-the-plan",
-      "title": "This plan file retires once the index and the OPB together cover it",
+      "title": "This plan file does not retire: a goal network is intent, not measurement",
       "where": [
         "OPB.md",
         "design/PLAN.json",
         "lib/project-map.js"
       ],
-      "note": "Every field here is either measurable or intent. The measurable half - which files exist, which suite judges them, what state the code is in - belongs to the level-1 index, which is measured rather than maintained. The intent half - what the project is for and in what order - belongs to OPB.md, which a person writes and reviews. A hand-kept plan is the one layer that drifts silently, and it drifts because it duplicates what one of the other two already knows. What blocks the retirement is small and specific: the conventions section of this file has no home yet, because the OPB has five sections and none of them is for facts a project knows and never wrote down. Order: add that section to OPB.md, confirm the index supplies every measurable field, then delete this file and stop reading it. Until then it stays."
+      "note": "Every field here is either measurable or intent. This file was going to retire: the measurable half - which files exist, which suite judges them, what state the code is in - belongs to the level-1 index, and the intent half belongs to OPB.md. Two of the three steps were done - the conventions moved into the overview's own section, and the index was extended until it held a goal's files, its judges, its ordering and its statuses - and then the third step was measured rather than assumed, and it does not hold. The index completeness gate requires a goal network, and which files belong to one piece of work, and in what order two pieces come, is a decision a person wrote down rather than anything a walk can derive. Delete this file and the index keeps every file, every line and every edge, and stops knowing why any of it exists. So the split stays and this file stays with it, and the overview says which field lives where rather than promising the file will go away."
     },
     {
       "id": "three-lists",
