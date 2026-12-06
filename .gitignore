@@ -5,9 +5,12 @@ node_modules/
 *.log
 *.tmp
 
-# Project index artifacts: one per level, written by library_project write=true. Generated - the
-# generatedAt changes on every run - so they are never committed. The file still belongs in the
-# directory it describes, because a directory states which index covers it by holding the file.
+# Project index artifacts: one per level, written by library_project write=true. Never committed, and
+# not only because generatedAt changes on every run: an index carries absolute paths, this machine's
+# tool locations and its outbound references, so committing one writes one machine's layout into the
+# repository. What belongs in the repository is OPB.md - the overview of what the project is and what it
+# is meant to become - which is hand-written, path-free, and reviewable as a diff. The file still belongs
+# in the directory it describes, because a directory states which index covers it by holding the file.
 PROJECT INDEX-*.json
 
 # local verify scratch

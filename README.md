@@ -107,7 +107,12 @@ dsh plugin --profile web update mega-index-map
   down: each entry names the files that make it true, and `op=plan` checks each path against the disk.
   Any level can be written to disk with `write=true`, as `<label>.json`, because an index nobody can find
   is not an index: level 1 goes in the project root, level 2 in the workspace root, level 3 in the host
-  home. Every other reading stays read-only, and the reply names the file it wrote.
+  home. Every other reading stays read-only, and the reply names the file it wrote. An index is a reading
+  of one machine at one moment - absolute paths, the tools found there, the outbound references the tree
+  reaches for - so it is gitignored and never pushed; what goes in the repository is `OPB.md`, the
+  overview of what the project is and what it is meant to become. Level 1 refuses to be written without
+  one beside it, since an index alone says what the project is made of and nothing about why.
+  `op=opb` writes the starting page.
 
 ### First run: mine the history before claiming to be installed
 

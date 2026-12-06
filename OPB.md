@@ -1,0 +1,77 @@
+# mega-index-map - OPB
+
+Overview of the Project and Blueprints. One page, read before the index.
+
+## What this is
+
+A DeepSeek Harness plugin that answers two questions before an agent starts looking: what is already known
+about this machine, and what is this project made of. It keeps a cross-workspace Library of files, tools,
+environments, formats, knowledge and work records, and a project index at three levels - one project, one
+workspace, and every workspace the host has run in. It exists to replace two habits: walking the disk for
+something that was recorded twenty sessions ago, and reading a codebase from the top because the map that
+would have said where to start is not there.
+
+## Blueprints
+
+Three layers, each answering a different question, each named `PROJECT INDEX-L<level>-<subject>`.
+
+- **Level 1** - one project. What it is made of (files, lines, the dependency graph, what the graph did not
+  reach), what it is for (the goal network in `design/PLAN.json`), and what shape it is in (blank, thin,
+  developing, tracked). Acceptance: an incoming session reads it and can start working without a survey
+  phase.
+- **Level 2** - one workspace. Which projects it answers for, how each one is doing, and where the record
+  and the disk disagree. Acceptance: the index is accurate enough to be trusted without re-listing the
+  directories, and it carries enough about size to make resource decisions.
+- **Level 3** - the whole host. Every workspace, taken from the session store rather than from a
+  hand-kept document, with the projects that belong to no workspace reported separately. Acceptance: it
+  stays current without anyone maintaining it, and it interoperates with the rest of the Library rather
+  than being a second copy of it.
+
+An index says what a project is made of; the OPB says what the project is for. Level 1 refuses to be
+written without one beside it, which is the only part of this blueprint that is enforced rather than
+described.
+
+**Why this file is in the repository and the index is not.** An index is a reading of one machine at one
+moment: it carries absolute paths, the tool locations found on that machine, and the outbound references
+the tree reaches for. Committing it would write one person's disk layout into the repository and make
+every clone look like it had that layout. The OPB carries none of that - it says what the project is and
+what it is meant to become - so it is the part that can be reviewed, diffed and pushed. The two are
+needed together and live in different places on purpose: the index on disk where it is true, the overview
+in git where it is shared.
+
+Not yet built: the renderers still draw statistics rather than the plan. A level-1 map can show 87 regions
+and still not show which goal is being worked on, and that is the next thing the map should say.
+
+## Where it stands
+
+Version 0.6.0. The Library, the three index levels, the self-extending format library and session mining
+are all working. `npm run check` passes six gates; `npm run selfcheck` reports 312 checks with none failed;
+CI runs both on every push.
+
+Known state worth carrying forward: the plugin module is loaded once by the host, so an edit to
+`lib/index.js` is not visible to the session that made it - a restart is required, and that is the user's
+action. Levels 2 and 3 are cheap because they read plans and count files; the full reading sits behind
+`deep` and costs about twenty times more.
+
+## How it is judged
+
+- `npm run check` - six repo-level gates: English/ASCII invariant, documentation-versus-code consistency,
+  portability, sibling isolation, the regression suite, and the type check. All six must pass before a
+  commit is finished.
+- `npm run selfcheck` - the five-stage pass over the live tool surface (smoke, traversal, proofread,
+  traversal, smoke), reporting 312 checks on three axes.
+- `npm run types` - `checkJs` with `noEmit`; the sources are checked as JavaScript and never compiled.
+- CI: `invariant` runs the two dependency-free gates on a bare clone, `types` installs the devDependencies
+  and runs the type check. Both must be green before a release.
+
+## Where to start reading
+
+1. `README.md` - what the tools are and what each one is for. Read the tool list before the code.
+2. `lib/project-map.js` - the index itself: the walk, the language rules as data, the plan reader, the
+   three levels. Start at `projectMap` and follow the op it is given.
+3. `lib/index.js` - the tools. Large, but each tool is one `ctx.tools.register` block; read the one whose
+   name you need rather than from the top.
+4. `design/PLAN.json` - the goal network this project is judged against, including its `conventions`
+   section: what this project knows and never wrote down elsewhere.
+5. `scripts/check-consistency.mjs` - the gate that catches documentation that has drifted from code. It is
+   also the best description of the invariants, because every check in it failed at least once.
