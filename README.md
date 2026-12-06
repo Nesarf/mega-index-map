@@ -110,9 +110,10 @@ dsh plugin --profile web update mega-index-map
   home. Every other reading stays read-only, and the reply names the file it wrote. An index is a reading
   of one machine at one moment - absolute paths, the tools found there, the outbound references the tree
   reaches for - so it is gitignored and never pushed; what goes in the repository is `OPB.md`, the
-  overview of what the project is and what it is meant to become. Level 1 refuses to be written without
-  one beside it, since an index alone says what the project is made of and nothing about why.
-  `op=opb` writes the starting page.
+  overview of what the project is and what it is meant to become. The order is fixed: a complete
+  level-1 index first (`op=map write=true`), the overview second, because an OPB composed without one
+  describes the project someone remembers rather than the one on disk. `op=opb` writes the starting page
+  and refuses while the index is absent or plan-only.
 
 ### First run: mine the history before claiming to be installed
 

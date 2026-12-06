@@ -27,9 +27,11 @@ Three layers, each answering a different question, each named `PROJECT INDEX-L<l
   stays current without anyone maintaining it, and it interoperates with the rest of the Library rather
   than being a second copy of it.
 
-An index says what a project is made of; the OPB says what the project is for. Level 1 refuses to be
-written without one beside it, which is the only part of this blueprint that is enforced rather than
-described.
+An index says what a project is made of; the OPB says what the project is for. The order is fixed and
+enforced: a complete level-1 index first (`op=map write=true`), this overview second. An OPB composed
+without one describes the project someone remembers rather than the one on disk, and it drifts from the
+first commit - so `op=opb` refuses while the index is absent or plan-only, which is the one part of this
+blueprint that is a gate rather than a description.
 
 **Why this file is in the repository and the index is not.** An index is a reading of one machine at one
 moment: it carries absolute paths, the tool locations found on that machine, and the outbound references
