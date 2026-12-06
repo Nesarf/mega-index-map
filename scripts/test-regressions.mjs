@@ -453,6 +453,24 @@ try {
   const forced = await call("library_project", { op: "opb", root: alpha, write: true, force: true });
   assert.equal(forced.ok, true, "and force=true replaces it");
 
+  // The index reports when it was written, from the filesystem rather than from the field it recorded: the
+  // recorded time says when the reading was taken, the file's own time says when it last changed, and only
+  // the second can be compared with another file to say which came first. Whether that makes the overview
+  // out of date is the reader's judgement - this tool stopped making it, because the page lives inside the
+  // project it describes and every page edit changes the numbers in the index.
+  const timed = await call("library_project", { op: "opb", root: alpha });
+  assert.match(timed.pi.mtime, /^\d{4}-\d{2}-\d{2}T/, "the index reports its own timestamp");
+  assert.equal(JSON.stringify(timed.opb).includes("stale"), false, "and no verdict on freshness is offered");
+
+  // The index is not part of the project it describes, so it is not counted in its own reading. Without
+  // that, the file would carry its own size, every re-measurement would move the numbers, and the file
+  // count would grow by one the first time the tool was run in a repository.
+  const counted = await call("library_project", { op: "map", root: alpha });
+  assert.equal(counted.files, 3, "the index file is not counted as one of the project's files");
+  const ledger = await call("library_project", { op: "inventory", root: alpha });
+  assert.equal(ledger.inventory.files.some((f) => f.path.startsWith("PROJECT INDEX-")), false,
+    "and it does not appear in the ledger either");
+
   // An index that is present but plan-only is the shape the gate exists to catch: the file opens, the
   // plan is in it, and the file and line counts are missing, which is exactly what a glance produces.
   fs.writeFileSync(path.join(alpha, "PROJECT INDEX-L1-alpha.json"), JSON.stringify({ plan: { total: 1 } }), "utf8");

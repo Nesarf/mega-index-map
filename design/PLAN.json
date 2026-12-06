@@ -478,6 +478,15 @@
         "scripts/test-regressions.mjs"
       ],
       "note": "missing means a path the plan names is not there. unverified means a path is there and does not do what the plan says it does - a suite that cannot reach the goal it claims to judge. conflicts means the plan contradicts itself: an ordering cycle in after, or a goal marked done while the one it waited for is not. The first two ask for a change to the code and the third asks for a change to the plan, so merging them into one list would make the reader guess which kind of answer they have. A check with no exceptions is one a reader can predict, which is why the two known false positives in unverified - a suite that concatenates a dynamic import, and one that enumerates a directory with readdirSync - are reported rather than special-cased away."
+    },
+    {
+      "id": "index-not-a-file",
+      "title": "The index is not one of the files it counts",
+      "where": [
+        "lib/project-map.js",
+        "scripts/test-regressions.mjs"
+      ],
+      "note": "PROJECT INDEX-L<level>-<subject>.json is skipped by all three walks - the dependency graph, the ledger and the size count - because it lives in the directory it describes. Counted, it would carry its own size, so every re-measurement would move the numbers even when nothing else did, and a repository would appear to gain a file the first time the tool ran in it. Measured on this repository 2026-12-06: 54 files with the rule, 55 without. The same fact is why the overview carries no freshness verdict: the page is inside the project too, so writing it changes the index that would be compared against it."
     }
     ]
   }
