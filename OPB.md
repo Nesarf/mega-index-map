@@ -104,6 +104,16 @@ Both are reported under `conflicts`, which sits beside `missing` (a path the pla
 code and the third for a change to the plan, so they are never merged into one list. Measured on the six
 plans on this machine: no conflicts.
 
+**Language composition.** The measured shape is one language: 12,583 source lines of JavaScript, which is
+everything this project counts as source. The plan declares no `languagePlan` block, so the assessment
+reports `agreement.state` of `undeclared` - a fact kept separate from `drift` on purpose, because a decision
+nobody wrote down and a decision the code has outgrown are different things to act on.
+
+The reason it is one language is the one constraint that cannot move: a DSH plugin is whatever `main` points
+at, and the host imports that file itself. Everything above the storage layer is a contract with the host and
+stays JavaScript. Below that line - walking, hashing, magic matching - nothing is a contract, and that is
+where a second language would go if a measurement ever justified carrying the build for it.
+
 ## Conventions
 
 The facts this project knows and never wrote down anywhere else. Each one has been paid for at least once.
@@ -137,6 +147,11 @@ The facts this project knows and never wrote down anywhere else. Each one has be
 - **The index is not one of the files it counts.** All three walks skip the name `writeIndex` produces,
   because the file lives inside the directory it describes and would otherwise carry its own size into
   every reading.
+- **The language assessment has two halves, and the index carries both.** What the lines say is measured
+  (`languagePlan.suggested`), what someone wrote in `design/PLAN.json` is declared
+  (`languagePlan.declared`), and `languagePlan.agreement` states whether they still describe the same
+  project. A plan declaring Rust over a tree that is all Python is `drift`; a plan with no block at all is
+  `undeclared`; neither is ever collapsed into "fine".
 
 ## How it is judged
 

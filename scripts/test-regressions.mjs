@@ -521,6 +521,37 @@ try {
   assert.equal(partial.pi.present, true, "but the file is reported as present rather than absent");
   assert.ok(partial.pi.missing.includes("the file and line counts"), "and the refusal names the missing part");
 
+  // The language assessment has two halves and both belong to the index: what the lines say, and what the
+  // plan declared. The state worth a test is the one where they disagree, because that is the state a
+  // migration passes through and a stale plan never leaves.
+  const languageHome = path.join(home, "language-fixture");
+  fs.mkdirSync(path.join(languageHome, "design"), { recursive: true });
+  for (const name of ["a.py", "b.py", "c.py"]) fs.writeFileSync(path.join(languageHome, name), "print(1)\n".repeat(20), "utf8");
+  const declare = (language) => fs.writeFileSync(path.join(languageHome, "design", "PLAN.json"), JSON.stringify({
+    title: "language fixture",
+    languagePlan: { core: { language, root: ".", why: "because" } },
+    goals: [],
+  }), "utf8");
+
+  declare("python");
+  const agreed = await call("library_project", { op: "map", root: languageHome, limit: 100 });
+  assert.equal(agreed.languagePlan.agreement.state, "agree", "a declaration matching the lines is reported as agreement");
+  assert.equal(agreed.languagePlan.declared.core.language, "python", "and the declaration is carried through as written");
+  assert.equal(agreed.languagePlan.suggested.suggested.middle.catalogId, "python", "beside the measured core");
+
+  declare("rust");
+  const driftedLanguage = await call("library_project", { op: "map", root: languageHome, limit: 100 });
+  assert.equal(driftedLanguage.languagePlan.agreement.state, "drift", "a declaration the lines no longer match is reported");
+  assert.match(driftedLanguage.languagePlan.agreement.why, /declared rust, measured python/,
+    "and the sentence names both halves");
+
+  // A plan with no block is not a drift - it is a project that never wrote the decision down, which is a
+  // different thing and stays its own state.
+  fs.writeFileSync(path.join(languageHome, "design", "PLAN.json"), JSON.stringify({ title: "language fixture", goals: [] }), "utf8");
+  const undeclaredLanguage = await call("library_project", { op: "map", root: languageHome, limit: 100 });
+  assert.equal(undeclaredLanguage.languagePlan.agreement.state, "undeclared", "no block at all is its own state");
+  assert.equal(undeclaredLanguage.languagePlan.declared, null);
+
   console.log("regressions OK");
 } finally {
   fs.rmSync(home, { recursive: true, force: true });
