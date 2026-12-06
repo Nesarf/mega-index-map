@@ -1,5 +1,25 @@
 {
   "title": "mega-index-map: a Library an agent asks before it walks the disk",
+  "languagePlan": {
+    "core": { "language": "js", "root": "lib/" },
+    "scaffold": { "language": "js", "root": "scripts/" },
+    "specialised": [],
+    "rejected": [
+      {
+        "language": "typescript",
+        "why": "The DSH host imports lib/index.js directly, so the committed file has to be the file that runs. A TypeScript build step would put a compile between the repository and the artifact the host loads, and the zero-build property is what lets this plugin be installed from a git dependency with no toolchain on the user's side. TypeScript stays a devDependency used only for checkJs over the same .js files: the types check the code, they do not stand in front of it."
+      },
+      {
+        "language": "rust",
+        "why": "A compiled helper would need a binary per platform before the plugin could load, turning a git dependency into a toolchain requirement for every user this is meant to save work for. Nothing on the hot paths is compute-bound: JSON.parse, JSON.stringify, node:crypto and the regex engine are already C++ inside the runtime, and the full six-project level-2 reading is 1.8 s against 41 s for the deep one."
+      },
+      {
+        "language": "go",
+        "why": "The same rejection as rust, and the measurement that decided it was made rather than assumed: the magic-number walk answers 108 signatures over a file's head bytes in under two seconds, which is the operation a second engine would have been written for. A second engine would add a build step, a binary per platform and a second copy of the format library to drift, to save time the tool is not spending."
+      }
+    ],
+    "note": "Declared 2026-12-06, after the question was settled rather than left implicit: the plugin is JavaScript end to end. lib/ is what the DSH host imports, so it has to run exactly as committed; scripts/ is the same language because those scripts read the same structures the twelve tools return, and a reader moving from one to the other should not have to switch grammar. This block can honestly say `specialised: []` - there is no assembly, no shader and no linker script here - and an empty list is the answer rather than an omission. What this declaration is for: assessProject holds it against the measured mix, so 'it is JavaScript because that is what was written' becomes a stated decision that a drift would contradict."
+  },
   "goals": [
     {
       "id": "library",
