@@ -346,8 +346,15 @@ try {
     languagePlanFixture({ language: "rust", root: "src/", why: "w" }), "utf8");
   const drifted = await call("library_project", { op: "map", root: templateHome, limit: 500 });
   assert.equal(drifted.assessment.verdict, "thin", "one goal naming a judge is a thin plan");
-  assert.ok(drifted.assessment.because.some((b) => b.includes("languagePlan.core says rust")),
+  // The sentence and the agreement field are one judgement: both come from languageAgreement, so the
+  // assessment cannot call a declaration drift while the answer calls it agreement. Before this, the two
+  // ranked the languages separately and could disagree on the same read.
+  assert.ok(drifted.assessment.because.some((b) => b.includes("declared rust, measured")),
     "a declared core that is not the language carrying the lines is reported by op=map");
+  assert.equal(drifted.languagePlan.agreement.state, "drift",
+    "and the agreement field says the same thing the assessment does");
+  assert.equal(drifted.assessment.because.filter((b) => b.includes("declared rust")).length, 1,
+    "the drift is stated once, not once per reader");
 
   // The full five-section shape reads back with every block carried through.
   fs.writeFileSync(path.join(templateHome, "design", "PLAN.json"), JSON.stringify({
