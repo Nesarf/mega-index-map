@@ -591,6 +591,30 @@ try {
   // it. A cache that failed this case would be the failure mode worse than being slow.
   assert.equal(sawOutside.count, 1, "a record put in the library file by another process is not hidden by the cache");
 
+  // A walk that stopped at its limit used to look exactly like a walk that finished: buildMap threw away the
+  // return of walkFiles and every number in the answer came out unqualified. The fault is invisible on any
+  // project a test would normally build - a small fixture never reaches 20,000 files - which is precisely why
+  // it survived this long. So the fixture stays tiny and the limit is put below it on purpose.
+  const truncatedRoot = path.join(home, "truncated-project");
+  fs.mkdirSync(path.join(truncatedRoot, "design"), { recursive: true });
+  for (let i = 0; i < 12; i++) fs.writeFileSync(path.join(truncatedRoot, "f" + i + ".js"), "x\n".repeat(3), "utf8");
+  fs.writeFileSync(path.join(truncatedRoot, "design", "PLAN.json"), JSON.stringify({ title: "truncated fixture", goals: [] }), "utf8");
+
+  const cut = await call("library_project", { op: "map", root: truncatedRoot, limit: 5 });
+  assert.equal(cut.truncated, true, "a walk stopped at its limit says so instead of reporting a census");
+  assert.equal(cut.limit, 5, "and carries the limit that stopped it");
+  assert.equal(cut.files, 5, "the file count is what the walk actually saw");
+  assert.equal(cut.assessment.facts.sampled, true, "the assessment knows it judged a sample");
+  assert.ok(cut.assessment.because.some((line) => line.includes("sample")), "and says so in a sentence among the reasons");
+  assert.match(cut.assessment.why, /^sample of 5 file\(s\): /,
+    "the verdict leads with the qualification rather than burying it at the end");
+
+  const wholeTree = await call("library_project", { op: "map", root: truncatedRoot, limit: 500 });
+  assert.equal(wholeTree.truncated, false, "a walk that finished does not claim to be a sample");
+  assert.equal(wholeTree.limit, 500, "the limit is reported either way, because the walk had one");
+  assert.equal(wholeTree.assessment.facts.sampled, false);
+  assert.ok(!/^sample of/.test(wholeTree.assessment.why), "and its verdict carries no sample qualifier");
+
   console.log("regressions OK");
 } finally {
   fs.rmSync(home, { recursive: true, force: true });
