@@ -372,6 +372,21 @@ try {
   assert.equal(mapped.plan && mapped.plan.total, 3, "op=map carries the plan network it found");
   assert.ok(Array.isArray(mapped.inventory.unmappedFiles), "op=map says what it could not reach");
 
+  // A specifier that resolves inside the project is a file the walk could not reach, not an outside
+  // reference that went missing. Relative resolution starts at the referring file's own directory, so a
+  // root-level declaration named by a script one level down fails that resolution while the file is right
+  // there - which is exactly how check-isolation.mjs names this repository's own .isolation.local.json.
+  fs.mkdirSync(path.join(project, "scripts"), { recursive: true });
+  fs.writeFileSync(path.join(project, "scripts", "judge.mjs"), 'loadFile(".local-declaration.json");\n', "utf8");
+  fs.writeFileSync(path.join(project, ".local-declaration.json"), "{}\n", "utf8");
+  const declared = await call("library_project", { op: "map", root: project, limit: 500 });
+  const inside = declared.outbound.items.find((i) => i.specifier === ".local-declaration.json");
+  assert.ok(inside, "the declaration is read as an outside-facing specifier");
+  assert.equal(inside.insideProject, true, "and it resolves at the project root");
+  assert.equal(inside.exists, false, "while resolving from the script's directory fails");
+  assert.deepEqual(declared.outbound.missing, [],
+    "a file the project has is not reported as an outside reference that went missing");
+
   // Level 2 and level 3, and the overview that is written FROM the index. The six exports these cover -
   // workspaceMap, globalMap, writeIndex, piStatus, opbStatus, renderOpbSkeleton - were written for the
   // three-level map and had no regression check at all, which is the wrong way round for code whose
