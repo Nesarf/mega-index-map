@@ -169,6 +169,7 @@ let pageTitle;
 let subject;
 let groups;
 let drift = null;
+let notice = null;
 
 if (level === 3) {
   const counted = workspacesFromSessions(arg("--sessions-dir", null));
@@ -200,6 +201,13 @@ if (level === 3) {
       note: "on this machine, with a plan, and never used as a workspace",
       projects: unattached.map(cardFromLevel3),
     });
+  } else {
+    // A page missing half its map with no sentence about why is the failure this notice exists for. The
+    // projects that live in their own directory at a drive root are not under any workspace path, so the
+    // session store cannot name them - the caller has to, and this says so where the reader will see it.
+    notice = "No project outside a workspace is listed here. Projects that sit in their own directory at a "
+      + "drive root are not under any workspace path, so nothing under the session store points at them. "
+      + "Pass --projects with their comma-separated roots to bring them onto this page.";
   }
   drift = {
     unreadable: reading.workspaces.filter((row) => !row.exists).map((row) => row.path),
@@ -282,6 +290,7 @@ const html = `<!DOCTYPE html>
   .totals { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 14px 0 4px; }
   .totals div { color: var(--dim); font-size: 12px; }
   .totals b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 6px; }
+  .notice { margin: 16px 0 0; padding: 9px 12px; border-left: 2px solid var(--warn); background: #161d28; color: var(--text); font-size: 12px; max-width: 760px; }
   section { margin-top: 26px; }
   section > h2 { font-size: 12px; margin: 0 0 2px; color: var(--text); font-weight: 600; }
   section > p { margin: 0 0 12px; color: var(--dim); font-size: 11.5px; }
@@ -320,6 +329,7 @@ const html = `<!DOCTYPE html>
   <div>complete index<b>${totals.withIndex}</b></div>
   <div>complete overview<b>${totals.withOverview}</b></div>
 </div>
+${notice ? `<p class="notice">${esc(notice)}</p>` : ""}
 ${groups.map((g) => `<section>
   <h2>${esc(g.title)}</h2>
   <p>${esc(g.note)}</p>
