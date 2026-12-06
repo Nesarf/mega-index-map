@@ -524,6 +524,19 @@ try {
   // The language assessment has two halves and both belong to the index: what the lines say, and what the
   // plan declared. The state worth a test is the one where they disagree, because that is the state a
   // migration passes through and a stale plan never leaves.
+  // C and C++ are two languages, and the split is worth a test because folding them back together
+  // reads a C++ project as a C one. The first version listed .cpp under c, and Himeyuri's 106 lines
+  // of baselib C++ disappeared into a 23,345-line C bucket without anything going red.
+  const clangHome = path.join(home, "clang-fixture");
+  fs.mkdirSync(clangHome, { recursive: true });
+  fs.writeFileSync(path.join(clangHome, "a.c"), "#include \"h.h\"\nint main(void) { return 0; }\n", "utf8");
+  fs.writeFileSync(path.join(clangHome, "b.cpp"), "#include \"h.h\"\nint f() { return 1; }\n", "utf8");
+  fs.writeFileSync(path.join(clangHome, "h.h"), "int f(void);\n", "utf8");
+  const mixedLang = await call("library_project", { op: "map", root: clangHome, limit: 100 });
+  assert.equal(mixedLang.byLanguage.c, 2, "the .c file and its header are C");
+  assert.equal(mixedLang.byLanguage.cpp, 1, "the .cpp file is C++ rather than folded into C");
+  assert.equal(mixedLang.byLanguageLines.cpp, 3, "and its lines are counted there, not in c");
+
   const languageHome = path.join(home, "language-fixture");
   fs.mkdirSync(path.join(languageHome, "design"), { recursive: true });
   for (const name of ["a.py", "b.py", "c.py"]) fs.writeFileSync(path.join(languageHome, name), "print(1)\n".repeat(20), "utf8");
