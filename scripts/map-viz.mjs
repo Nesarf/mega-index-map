@@ -35,6 +35,7 @@ const upPages = String(arg("--up", "")).split(",").map((s) => s.trim()).filter(B
   .map((p) => resolve(p)).filter((p) => existsSync(p));
 
 const map = buildMap(root, {});
+/** @type {any} */
 const view = projectMap(root, { op: "map" });
 if (!view.ok) {
   console.error("map failed:", view.error);
@@ -127,7 +128,13 @@ const edges = [...edgeCount.entries()]
   .slice(0, 1200);
 
 // ---- goals: the plan's own hierarchy, carried through as it is ----
-const plan = view.plan || {};
+// op=map stopped copying the plan - that block was two thirds of the index and a second copy of the same
+// file - so the page asks op=plan for the goals, which is the reader that owns them. The two ops answer
+// with different shapes now, and the assertion says which one this is rather than leaving the checker to
+// union them into something neither of them is.
+const planned = projectMap(root, { op: "plan" });
+/** @type {any} */
+const plan = (planned && planned.plan) || {};
 const goals = (plan.goals || []).map((g) => ({
   id: g.id,
   title: g.title || g.id,

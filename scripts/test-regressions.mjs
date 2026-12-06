@@ -376,7 +376,21 @@ try {
   const mapped = await call("library_project", { op: "map", root: project });
   assert.equal(mapped.ok, true);
   assert.ok(mapped.files > 0, "op=map counts files");
-  assert.equal(mapped.plan && mapped.plan.total, 3, "op=map carries the plan network it found");
+  assert.equal(mapped.plan && mapped.plan.total, 3, "op=map carries the plan's goal count");
+  // The block that used to be here was a full copy of PLAN.json - 42,529 of a 63,793-byte index on this
+  // repository, so two thirds of the artifact was the same 27 goals read twice. The index keeps the
+  // judgement and points at the file for the goals; op=plan is the reader that owns them.
+  assert.equal(mapped.plan.goals, undefined, "and does not copy the goals themselves");
+  assert.equal(mapped.plan.readGoalsWith, "op=plan", "it says where the goals are read from");
+  // The counts are the judgement, so they stay - and they must be the same numbers op=plan reports,
+  // not a second count taken somewhere else. That equality is the thing worth holding down; a literal
+  // here would pin the fixture instead of the behaviour.
+  const planned = await call("library_project", { op: "plan", root: project });
+  assert.deepEqual(mapped.plan.broken, {
+    missing: planned.plan.missing.length,
+    unverified: planned.plan.unverified.length,
+    conflicts: planned.plan.conflicts.length,
+  }, "the broken-record counts are the ones op=plan reports, not a second count");
   assert.ok(Array.isArray(mapped.inventory.unmappedFiles), "op=map says what it could not reach");
 
   // A specifier that resolves inside the project is a file the walk could not reach, not an outside
