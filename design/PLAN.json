@@ -656,6 +656,16 @@
         "scripts/bench.mjs"
       ],
       "note": "A C or Go engine for the magic-number walk was proposed and deliberately not written. The walk is not what costs: after the parse cache the remaining 1.7 s in op=status is a linear pass over 1.65 million in-memory records, and a second language would not shorten that pass - it would move it out of the process, add a build step to a plugin whose whole shape is having none, and split one JSON library into two fixtures. What would reopen it is written down rather than remembered: a record count past five million, or any read-only tool still taking over three seconds with the cache warm. SQLite is the same decision at a different scale - node:sqlite is present on this machine (Node v24.20.0, DatabaseSync and StatementSync) and it would replace the write path, the shard layout, the fingerprint table and the encrypted blobs at once, which is not a change to make while the current shape answers in under two seconds."
+    },
+    {
+      "id": "index-states-what-it-saw",
+      "title": "The index states what it saw about the plan and stops; it does not copy the plan",
+      "where": [
+        "lib/project-map.js",
+        "scripts/map-viz.mjs",
+        "scripts/test-regressions.mjs"
+      ],
+      "note": "Measured on this repository 2026-12-06: the `plan` block of the level-1 index was 42,529 bytes of a 63,793-byte artifact, so two thirds of the index was design/PLAN.json written a second time. It is 269 bytes of a 10,847-byte index now. The reason is not size. A copy is not an execution: nothing the index does with those goals needs them in the file - the broken-record counts, the language agreement and the assessment are each computed while the plan is open and then reported as a number - so what was carried could not be used from where it sat, and anyone who wanted a goal read it from PLAN.json anyway. The block is a digest now: which file was read, the goal count, a status histogram, the three broken counts, the declared sections, and the name of the op that owns the goals. op=plan reads them in the only copy there is, which is also the only one a person can edit. This does not weaken retire-the-plan, it strengthens it: the index now depends on the plan file for the goals instead of keeping a second version that would go stale the moment a goal changed. The one cost is that op=map and op=plan no longer answer with the same `plan` shape, which the type checker found at every consumer; map-viz asks op=plan for the goals it draws, and the regression suite holds the digest's three counts to the numbers op=plan reports rather than to a literal, so the two readers cannot drift apart without a failure."
     }
     ]
   }
