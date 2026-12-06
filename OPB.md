@@ -87,8 +87,8 @@ derive, and they now live where a reader starts rather than in a file that reade
 
 ## Where it stands
 
-Version 0.6.0. The Library, the three index levels, the self-extending format library and session mining
-are all working. `npm run check` passes six gates; `npm run selfcheck` reports 312 checks with none failed;
+Version 0.6.1. The Library, the three index levels, the self-extending format library and session mining
+are all working. `npm run check` passes seven gates; `npm run selfcheck` reports 312 checks with none failed;
 CI runs both on every push.
 
 Known state worth carrying forward: the plugin module is loaded once by the host, so an edit to
@@ -112,7 +112,7 @@ The facts this project knows and never wrote down anywhere else. Each one has be
   `lib/index.js` itself, and `npm run build` only prints that there is nothing to build. TypeScript and
   `@types/node` are devDependencies and `tsconfig.json` sets `noEmit`, so type checking never produces an
   artifact.
-- **Two suites, two questions.** `npm run check` is six repo-level gates over the sources;
+- **Two suites, two questions.** `npm run check` is seven repo-level gates over the sources;
   `npm run selfcheck` is the five-stage pass over the live tool surface. A change to `lib/index.js` is
   unfinished until both have run - check will not notice a tool that answers wrongly, selfcheck will not
   notice documentation that drifted.
@@ -140,9 +140,9 @@ The facts this project knows and never wrote down anywhere else. Each one has be
 
 ## How it is judged
 
-- `npm run check` - six repo-level gates: English/ASCII invariant, documentation-versus-code consistency,
-  portability, sibling isolation, the regression suite, and the type check. All six must pass before a
-  commit is finished.
+- `npm run check` - seven repo-level gates: English/ASCII invariant, documentation-versus-code consistency,
+  portability, sibling isolation, the regression suite, the renderer check, and the type check. All seven
+  must pass before a commit is finished.
 - `npm run selfcheck` - the five-stage pass over the live tool surface (smoke, traversal, proofread,
   traversal, smoke), reporting 312 checks on three axes.
 - `npm run types` - `checkJs` with `noEmit`; the sources are checked as JavaScript and never compiled.
