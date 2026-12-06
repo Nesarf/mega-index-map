@@ -525,6 +525,27 @@
       "verifiedBy": [
         "scripts/test-regressions.mjs"
       ]
+    },
+    {
+      "id": "incremental-save",
+      "title": "A save writes only the segments whose records changed",
+      "scope": "capability",
+      "status": "done",
+      "parent": "library",
+      "after": [
+        "index"
+      ],
+      "source": "lib/index.js",
+      "notes": "The library on this machine is 1,652,882 records in thirteen segments of about 77 MB, and every save rewrote all thirteen. A record write changes one of them, so most of that work wrote bytes already on disk: measured 9.4 s of writing, 245 ms per segment serialising and 476 ms writing it. The manifest now keeps a sha256 per segment, taken over the records alone and not over generatedAt - that field moves on every save, so including it would make every digest differ and nothing would ever be skipped - and a segment whose digest still matches is not touched. Measured on that library: the first save after the change rewrote all thirteen because no baseline existed yet, in 20.4 s; the second wrote none of them and took 4.2 s. Records after both were 1,652,882 in segments plus 2,099 in the manifest, the count from before plus the one record written. Two decisions worth keeping. The segments are written before the manifest, so a save that dies in between leaves the old digests in place and the next save rewrites everything - wasteful and correct - while the other order would leave the manifest claiming a segment is current when it is not, which is how a record goes missing with no error anywhere. And MIM_FORCE_SHARDS can only force sharding on, never off, so a fixture exercises this path without that switch being able to change what a real save does. One thing this deliberately does not do: the read half of updateIndex still parses every segment, because a cache taken before the mutator ran would be one another process may already have moved past. The digest removed the write, not the read.",
+      "touches": [
+        "lib/index.js",
+        "scripts/test-regressions.mjs",
+        "scripts/verify-shard-write.mjs"
+      ],
+      "verifiedBy": [
+        "scripts/test-regressions.mjs",
+        "scripts/selfcheck.mjs"
+      ]
     }
   ],
   "sections": [
@@ -549,7 +570,7 @@
     "summary": "Twenty-five capability surfaces are done and the release root stays active. All three index levels have a page and now reach each other, the drawing puts the plan on the code instead of beside it, a library read costs its parse once per process rather than once per call, and a verify call quotes the job before doing it. What is deliberately not built is written down with the number that would reopen it.",
     "asOf": "2026-12-06",
     "metrics": {
-      "goalsDone": 26,
+      "goalsDone": 27,
       "goalsOpen": 1
     }
   },
