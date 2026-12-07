@@ -185,9 +185,13 @@ const namedProfile = [...src.matchAll(/(?<![A-Za-z0-9_$])[A-Za-z]:[\\/]+Users[\\
 for (const p of namedProfile) {
   problems.push(`lib/index.js: "${p}" names a specific user profile - use os.homedir() or a caller argument`);
 }
-const seed = src.slice(src.indexOf("const DETECT_CANDIDATES"), src.indexOf("function resolveOnPath"));
+// The seed list lives in lib/local-packs.js now, between DETECT_CANDIDATES and the resolver that reads
+// it. Slicing index.js for it returned the empty string, and the check then accused the seed of having
+// no bare command name at all - a proofread aimed at a file the code has left is worse than none.
+const localPacksSrc = (libFiles.find((f) => f.name === "lib/local-packs.js") || { text: "" }).text;
+const seed = localPacksSrc.slice(localPacksSrc.indexOf("const DETECT_CANDIDATES"), localPacksSrc.indexOf("function resolveCandidatePath"));
 const bareNames = [...seed.matchAll(/path:\s*"([^"\\/]+)"/g)].length;
-if (bareNames < 1) problems.push("lib/index.js: the candidate seed has no bare command name - tools must be found on PATH, not only at fixed paths");
+if (bareNames < 1) problems.push("lib/local-packs.js: the candidate seed has no bare command name - tools must be found on PATH, not only at fixed paths");
 notes.push(`machine neutrality: ${foreignDrive.length} foreign-drive path(s), ${namedProfile.length} named profile(s), ${bareNames} bare command name(s) in the seed`);
 
 // --- 11. the seed speaks in declared values, and identity is read statically -------------------
@@ -201,10 +205,10 @@ const seedLocations = [
 ];
 const literalDrive = seedLocations.filter((v) => /^[A-Za-z]:[\\/]/.test(v));
 for (const p of literalDrive) {
-  problems.push(`lib/index.js: the seed names "${p}" literally - write it with the declared value its owner publishes (%ProgramFiles%, %GOROOT%, %ANDROID_HOME%, ~/\${HOME} ...)`);
+  problems.push(`lib/local-packs.js: the seed names "${p}" literally - write it with the declared value its owner publishes (%ProgramFiles%, %GOROOT%, %ANDROID_HOME%, ~/\${HOME} ...)`);
 }
 const declaredRefs = seedLocations.filter((v) => /%[A-Za-z_]|[$]/.test(v)).length;
-if (declaredRefs < 5) problems.push(`lib/index.js: only ${declaredRefs} declared value(s) in the seed - the OS and the toolchains publish their own locations, so use them`);
+if (declaredRefs < 5) problems.push(`lib/local-packs.js: only ${declaredRefs} declared value(s) in the seed - the OS and the toolchains publish their own locations, so use them`);
 if (!/function expandDeclared\(/.test(declaredSrc)) problems.push("lib/paths.js: declared values are not expanded anywhere - the seed cannot speak in its owner's words");
 if (!/function pickNewest\(/.test(declaredSrc)) problems.push("lib/paths.js: no newest-build derivation - a version-rotating location would have to be written down");
 // The identity of a tool is read from its own image, statically: no spawn, no shell, no execution.
