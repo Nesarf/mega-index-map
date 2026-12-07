@@ -55,22 +55,28 @@ notes.push(`line endings: ${crlf} CR byte(s) in shipped text`);
 
 // --- 2. spawn safety: argv arrays or a variable, never a shell string ------------------------
 const src = fs.readFileSync(SRC, "utf8");
-// The declared-value helpers moved into lib/paths.js when index.js was split, so "does this function
-// exist" has to ask both files. The structural checks below still read index.js alone, because what they
-// guard - spawn wiring, win32 branches, temp paths - is the wiring that lives there.
-const pathsSrc = fs.readFileSync(path.join(ROOT, "lib", "paths.js"), "utf8");
+// index.js is no longer the whole plugin: the paths layer, the signature table, the language catalogue
+// and the identity reader are modules of their own. A check that only reads index.js goes vacuous the
+// moment code moves out of it - it keeps reporting success while looking at nothing - so everything that
+// has to hold for all shipped code reads the whole lib/ directory instead.
+const libFiles = fs.readdirSync(path.join(ROOT, "lib"))
+  .filter((n) => n.endsWith(".js"))
+  .sort()
+  .map((n) => ({ name: "lib/" + n, text: fs.readFileSync(path.join(ROOT, "lib", n), "utf8") }));
+const lib = libFiles.map((f) => f.text).join("\n");
+const pathsSrc = (libFiles.find((f) => f.name === "lib/paths.js") || { text: "" }).text;
 const declaredSrc = src + "\n" + pathsSrc;
-if (/shell:\s*true/.test(src)) problems.push("lib/index.js: a spawn with shell:true - commands must be argv arrays, not shell strings");
+if (/shell:\s*true/.test(lib)) problems.push("lib/: a spawn with shell:true - commands must be argv arrays, not shell strings");
 // A spawn is unsafe when its second argument is a string literal (a command line to parse) rather than
 // an array literal or a variable holding argv.
-const spawnStringArg = [...src.matchAll(/\b(?:spawn|spawnSync)\s*\([^,()]+,\s*(["'`])/g)];
+const spawnStringArg = [...lib.matchAll(/\b(?:spawn|spawnSync)\s*\([^,()]+,\s*(["'`])/g)];
 if (spawnStringArg.length) {
-  problems.push(`lib/index.js: ${spawnStringArg.length} spawn call(s) pass a string as argv - pass an array instead`);
+  problems.push(`lib/: ${spawnStringArg.length} spawn call(s) pass a string as argv - pass an array instead`);
 }
-const spawnCalls = [...src.matchAll(/\b(?:spawn|spawnSync)\s*\(/g)].length;
-const argvish = [...src.matchAll(/\b(?:spawn|spawnSync)\s*\([^,()]+,\s*(?:\[|\w+)/g)].length;
-if (spawnCalls !== argvish) problems.push(`lib/index.js: ${spawnCalls} spawn call(s) but only ${argvish} pass an array or an argv variable`);
-notes.push(`spawns: ${spawnCalls} call(s), string-argv: ${spawnStringArg.length}`);
+const spawnCalls = [...lib.matchAll(/\b(?:spawn|spawnSync)\s*\(/g)].length;
+const argvish = [...lib.matchAll(/\b(?:spawn|spawnSync)\s*\([^,()]+,\s*(?:\[|\w+)/g)].length;
+if (spawnCalls !== argvish) problems.push(`lib/: ${spawnCalls} spawn call(s) but only ${argvish} pass an array or an argv variable`);
+notes.push(`spawns: ${spawnCalls} call(s) across ${libFiles.length} module(s), string-argv: ${spawnStringArg.length}`);
 
 // --- 3. platform branches must have a counterpart --------------------------------------------
 const winGuards = [...src.matchAll(/process\.platform\s*===\s*"win32"/g)].length;
@@ -83,11 +89,11 @@ for (const fn of ["windowsReportDialogScript", "posixReportDialogScript"]) {
 }
 // The Windows-only console code-page probe must never be reached on other platforms. Only CALL sites
 // count: the function's own definition matches the same shape.
-const syncCalls = [...src.matchAll(/(?<!function )detectSystemEncodingSync\s*\(\s*\)/g)];
+const syncCalls = [...lib.matchAll(/(?<!function )detectSystemEncodingSync\s*\(\s*\)/g)];
 for (const m of syncCalls) {
-  const before = src.slice(Math.max(0, m.index - 400), m.index);
+  const before = lib.slice(Math.max(0, m.index - 400), m.index);
   if (!/process\.platform\s*===\s*"win32"[\s\S]{0,200}$/.test(before)) {
-    problems.push("lib/index.js: detectSystemEncodingSync() (uses cmd/chcp) is not behind a win32 guard");
+    problems.push("lib/: detectSystemEncodingSync() (uses cmd/chcp) is not behind a win32 guard");
   }
 }
 notes.push(`platform guards: ${winGuards} win32, ${posixGuards} POSIX counterpart(s), ${syncCalls.length} guarded win32-only probe call(s)`);
@@ -131,7 +137,7 @@ if (/process\.env\.PATH\b(?![A-Za-z0-9_])[\s\S]{0,80}?\.split\(\s*(?:["'`]\s*;|\
 if (!/split\(path\.delimiter\)/.test(src)) problems.push("lib/index.js: PATH is never split with path.delimiter");
 
 // --- 8. locale detection stays anchored (regression: KOI8-R read as Korean, en_GB as Chinese) --
-const detector = src.slice(src.indexOf("function detectSystemEncoding"), src.indexOf("function detectSystemEncodingSync"));
+const detector = (libFiles.find((f) => f.name === "lib/encoding.js") || { text: "" }).text;
 // The historical bug had two shapes, and both are checked here:
 //   (a) a bare two-letter code tested against the raw locale string - "en_GB" matched /gb/i;
 //   (b) a bare "ko" alternative that can also match a CODESET - "KOI8-R" matched /ko/i.
@@ -147,7 +153,7 @@ for (const m of tested) {
   if (target !== "codeset") badTargets.push(`/${body}/i tested against ${target}`);
 }
 if (badTargets.length) {
-  problems.push(`lib/index.js: a bare language/country code is tested against the raw locale (${badTargets.join("; ")}) - parse the locale and compare with code === "xx"`);
+  problems.push(`lib/encoding.js: a bare language/country code is tested against the raw locale (${badTargets.join("; ")}) - parse the locale and compare with code === "xx"`);
 }
 const koi8At = detector.search(/koi8/);
 const bareKoAt = [...detector.matchAll(/\/([^/\n]+)\/[a-z]*\.test\(/g)]
@@ -155,10 +161,10 @@ const bareKoAt = [...detector.matchAll(/\/([^/\n]+)\/[a-z]*\.test\(/g)]
   .map((m) => m.index)
   .filter((i) => i !== undefined);
 if (koi8At >= 0 && bareKoAt.some((i) => i < koi8At)) {
-  problems.push("lib/index.js: a bare ko test runs before the koi8 rule, so KOI8-R would be read as Korean");
+  problems.push("lib/encoding.js: a bare ko test runs before the koi8 rule, so KOI8-R would be read as Korean");
 }
 const anchored = [...detector.matchAll(/code === "[a-z]{2}"/g)].length;
-if (anchored < 3) problems.push(`lib/index.js: locale detection has only ${anchored} anchored language checks - expected ja/ko/zh`);
+if (anchored < 3) problems.push(`lib/encoding.js: locale detection has only ${anchored} anchored language checks - expected ja/ko/zh`);
 notes.push(`locale detection: ${anchored} anchored language checks, ${badTargets.length} bare pattern(s), koi8 before ko: ${koi8At >= 0 && !bareKoAt.some((i) => i < koi8At)}`);
 
 // --- 9. the generated POSIX dialog must be a real sh script -----------------------------------
