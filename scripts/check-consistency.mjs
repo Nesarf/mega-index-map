@@ -13,6 +13,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "lib", "index.js");
 const SIGS = path.join(ROOT, "lib", "signatures.js");
 const src = fs.readFileSync(SRC, "utf8");
+// The plugin is thirteen modules now. A parameter that index.js passes into a module reads as unread
+// if the proofread only looks at index.js, so the search for where a name is read covers all of lib/.
+const libText = fs.readdirSync(path.join(ROOT, "lib"))
+  .filter((n) => n.endsWith(".js"))
+  .sort()
+  .map((n) => fs.readFileSync(path.join(ROOT, "lib", n), "utf8"))
+  .join("\n");
 const problems = [];
 
 function matchFrom(s, openIdx) {
@@ -119,7 +126,7 @@ for (const t of tools) {
   const pe = matchFrom(t.text, t.text.indexOf("{", pm));
   const names = [...t.text.slice(pm, pe + 1).matchAll(/^\s{6}([A-Za-z_][\w]*):\s*\{/gm)].map((x) => x[1]);
   const body = t.text.slice(t.text.indexOf("async execute"));
-  const unread = names.filter((n) => !new RegExp(`args\\.${n}\\b`).test(body) && !new RegExp(`\\.\\s*${n}\\b`).test(src));
+  const unread = names.filter((n) => !new RegExp(`args\\.${n}\\b`).test(body) && !new RegExp(`\\.\\s*${n}\\b`).test(libText));
   if (unread.length) problems.push(`${t.name}: parameters never read: ${unread.join(", ")}`);
 }
 const lf = tools.find((t) => t.name === "library_format");

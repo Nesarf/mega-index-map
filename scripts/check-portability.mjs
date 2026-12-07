@@ -131,10 +131,11 @@ if (!/replace\(\/\^\\uFEFF\//.test(src)) problems.push("lib/index.js: nothing st
 // `\b` matters: PATHEXT is a semicolon-separated list by definition on Windows, so only PATH itself is
 // the variable that must never be split on a bare ";". The gap tolerates a chained call split over
 // lines (the resolver does exactly that), which a same-line rule would miss.
-if (/process\.env\.PATH\b(?![A-Za-z0-9_])[\s\S]{0,80}?\.split\(\s*(?:["'`]\s*;|\/\s*;\s*\/)/.test(src)) {
-  problems.push('lib/index.js: PATH is split on ";" - use path.delimiter');
+// The PATH resolver lives in lib/paths.js now, so this reads all of lib/ - index.js no longer splits it.
+if (/process\.env\.PATH\b(?![A-Za-z0-9_])[\s\S]{0,80}?\.split\(\s*(?:["'`]\s*;|\/\s*;\s*\/)/.test(lib)) {
+  problems.push('lib/: PATH is split on ";" - use path.delimiter');
 }
-if (!/split\(path\.delimiter\)/.test(src)) problems.push("lib/index.js: PATH is never split with path.delimiter");
+if (!/split\(path\.delimiter\)/.test(lib)) problems.push("lib/: PATH is never split with path.delimiter");
 
 // --- 8. locale detection stays anchored (regression: KOI8-R read as Korean, en_GB as Chinese) --
 const detector = (libFiles.find((f) => f.name === "lib/encoding.js") || { text: "" }).text;
