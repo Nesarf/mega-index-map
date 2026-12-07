@@ -707,6 +707,29 @@ try {
   assert.equal(blast.changed, 2, "a re-export is a dependency: changing a.js reaches the barrel and then its importer");
   assert.deepEqual(blast.files.slice().sort(), ["lib/b.js", "lib/c.js"], "and both of them are named in the blast radius");
 
+  // scripts/test-regressions.mjs was not counted as a test until 2026-12-06: isTest knew check-*.mjs,
+  // verify-*.mjs and selfcheck.mjs, and the regression suite itself fell through as ordinary code. A map
+  // that leaves out the suite judging the change answers the wrong question, so the fixture puts a
+  // test- script in and requires it in the blast radius. The same fixture separates the two weaker
+  // shapes: a check script that imports the target is reached, and one that only writes its path in a
+  // string is reported apart as namedBy - never merged into files, because "named" must not pass for
+  // "reaches".
+  const suiteRoot = path.join(home, "suite-fixture");
+  fs.mkdirSync(path.join(suiteRoot, "lib"), { recursive: true });
+  fs.mkdirSync(path.join(suiteRoot, "scripts"), { recursive: true });
+  fs.mkdirSync(path.join(suiteRoot, "design"), { recursive: true });
+  fs.writeFileSync(path.join(suiteRoot, "lib", "core.js"), "export const x = 1;\n", "utf8");
+  fs.writeFileSync(path.join(suiteRoot, "scripts", "test-suite.mjs"), 'import { x } from "../lib/core.js";\nconsole.log(x);\n', "utf8");
+  fs.writeFileSync(path.join(suiteRoot, "scripts", "check-text.mjs"), 'const target = "lib/core.js";\nconsole.log(target);\n', "utf8");
+  fs.writeFileSync(path.join(suiteRoot, "design", "PLAN.json"), JSON.stringify({ title: "suite fixture", goals: [] }), "utf8");
+
+  const suiteMap = await call("library_project", { op: "map", root: suiteRoot });
+  assert.equal(suiteMap.tests, 2, "scripts/test-*.mjs and scripts/check-*.mjs are both tests");
+  const suiteBlast = await call("library_project", { op: "affects", root: suiteRoot, file: "lib/core.js" });
+  assert.ok(suiteBlast.tests.includes("scripts/test-suite.mjs"), "a test- suite that imports the target is in the blast radius");
+  assert.ok(suiteBlast.namedBy.includes("scripts/check-text.mjs"), "a check that only names the path is reported apart");
+  assert.ok(!suiteBlast.files.includes("scripts/check-text.mjs"), "and is never merged into the files the graph reached");
+
   // A walk that stopped at its limit used to look exactly like a walk that finished: buildMap threw away the
   // return of walkFiles and every number in the answer came out unqualified. The fault is invisible on any
   // project a test would normally build - a small fixture never reaches 20,000 files - which is precisely why
