@@ -87,9 +87,17 @@ derive, and they now live where a reader starts rather than in a file that reade
 
 ## Where it stands
 
-Version 0.6.1. The Library, the three index levels, the self-extending format library and session mining
+Version 0.7.0. The Library, the three index levels, the self-extending format library and session mining
 are all working. `npm run check` passes seven gates; `npm run selfcheck` reports 312 checks with none failed;
 CI runs both on every push.
+
+New in this version: a project's declared language combination is rated on five dimensions - three that add,
+two that subtract at 1.5x against them - and the band is carried into this file and onto the level-2 and
+level-3 cards. A dimension the reading could not verify says so instead of scoring zero. `lib/index.js` is
+no longer the whole plugin: the paths layer, the signature table, the language catalogue, the identity
+reader, the silent runner and the encoding probe are modules of their own, and the proofreading scripts now
+read the whole `lib/` rather than the file the code used to live in - a check aimed at a file that has been
+split reports success over an empty match.
 
 Known state worth carrying forward: the plugin module is loaded once by the host, so an edit to
 `lib/index.js` is not visible to the session that made it - a restart is required, and that is the user's
