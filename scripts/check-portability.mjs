@@ -56,13 +56,15 @@ notes.push(`line endings: ${crlf} CR byte(s) in shipped text`);
 // --- 2. spawn safety: argv arrays or a variable, never a shell string ------------------------
 const src = fs.readFileSync(SRC, "utf8");
 // index.js is no longer the whole plugin: the paths layer, the signature table, the language catalogue
-// and the identity reader are modules of their own. A check that only reads index.js goes vacuous the
-// moment code moves out of it - it keeps reporting success while looking at nothing - so everything that
-// has to hold for all shipped code reads the whole lib/ directory instead.
-const libFiles = fs.readdirSync(path.join(ROOT, "lib"))
-  .filter((n) => n.endsWith(".js"))
+// and the identity reader are modules of their own, and the tools, the project map and the store are
+// directories of modules below them. A check that reads one level goes vacuous in two ways - it keeps
+// reporting success while looking at nothing, and it silently stops covering whatever moved into a
+// subdirectory. So everything that has to hold for all shipped code reads every .js under lib/, at any
+// depth; the count in the notes line is the evidence that it did.
+const libFiles = walk(path.join(ROOT, "lib"))
+  .filter((f) => f.endsWith(".js"))
   .sort()
-  .map((n) => ({ name: "lib/" + n, text: fs.readFileSync(path.join(ROOT, "lib", n), "utf8") }));
+  .map((f) => ({ name: path.relative(ROOT, f).split(path.sep).join("/"), text: fs.readFileSync(f, "utf8") }));
 const lib = libFiles.map((f) => f.text).join("\n");
 const pathsSrc = (libFiles.find((f) => f.name === "lib/paths.js") || { text: "" }).text;
 const declaredSrc = src + "\n" + pathsSrc;
