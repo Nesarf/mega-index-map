@@ -202,11 +202,14 @@ if (declaredRefs < 5) problems.push(`lib/index.js: only ${declaredRefs} declared
 if (!/function expandDeclared\(/.test(declaredSrc)) problems.push("lib/paths.js: declared values are not expanded anywhere - the seed cannot speak in its owner's words");
 if (!/function pickNewest\(/.test(declaredSrc)) problems.push("lib/paths.js: no newest-build derivation - a version-rotating location would have to be written down");
 // The identity of a tool is read from its own image, statically: no spawn, no shell, no execution.
-const identityFn = src.slice(src.indexOf("function declaredIdentity("), src.indexOf("// ---------- Local tool/env candidate pack"));
+// It lives in lib/identity.js now, together with its parsing helpers, so the whole module is checked -
+// stricter than the single function was, and the check no longer hangs on a banner that can move.
+const identitySrc = fs.readFileSync(path.join(ROOT, "lib", "identity.js"), "utf8");
+const identityFn = identitySrc;
 if (/\bspawn|child_process|\bexecSync|execFile/.test(identityFn)) {
-  problems.push("lib/index.js: declaredIdentity() must read the image statically - it may not spawn or execute anything");
+  problems.push("lib/identity.js: declaredIdentity() must read the image statically - it may not spawn or execute anything");
 }
-if (!/function declaredIdentity\(/.test(src)) problems.push("lib/index.js: declaredIdentity() is missing - a tool's own words are the only description that stays true");
+if (!/function declaredIdentity\(/.test(identitySrc)) problems.push("lib/identity.js: declaredIdentity() is missing - a tool's own words are the only description that stays true");
 notes.push(`declared values: ${declaredRefs}/${seedLocations.length} location(s) declared, ${literalDrive.length} literal drive path(s), identity reader static: ${!/\bspawn|child_process|\bexecSync|execFile/.test(identityFn)}`);
 
 // --- report ---------------------------------------------------------------------------------
