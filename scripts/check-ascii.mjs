@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Repository invariant: this plugin is English-only and ASCII-only, with exactly two documented
 // exceptions:
-//   1. the SENSITIVE_PATTERNS regexes in lib/index.js, which must recognise Chinese sensitive content
+//   1. the SENSITIVE_PATTERNS regexes in lib/objects.js, which must recognise Chinese sensitive content
 //      (those CJK characters are functional, not prose);
 //   2. README.zh-CN.md, the single localized document: prose in Chinese is the point of that file, so it
 //      may carry Han characters and CJK punctuation. Nothing else may - no code, no tool output, no
@@ -23,14 +23,14 @@ const SKIP_DIRS = new Set(["node_modules", ".git"]);
 // never pushed) and it is not held to the English-only rule either: that rule is about shipped prose,
 // and this file never ships.
 const SKIP_FILES = new Set([".isolation.local.json", "DRIVES.md"]);
-const ALLOWED_FILE = path.join(ROOT, "lib", "index.js");
+const ALLOWED_FILE = path.join(ROOT, "lib", "objects.js");
 const LOCALIZED_DOC = path.join(ROOT, "README.zh-CN.md");
 const isHan = (c) => /\p{Script=Han}/u.test(c);
 const isCjkPunct = (c) => /[\u3000-\u303F\uFF00-\uFFEF\u2014\u2018\u2019\u201C\u201D\u2026]/.test(c);
 const isNonAscii = (c) => c.codePointAt(0) > 0x7f;
 const describe = (c) => `"${c}" U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`;
 
-// The one allowed region: the SENSITIVE_PATTERNS array in lib/index.js.
+// The one allowed region: the SENSITIVE_PATTERNS array in lib/objects.js.
 function allowedRange(file) {
   const lines = fs.readFileSync(file, "utf8").split("\n");
   const start = lines.findIndex((l) => /const SENSITIVE_PATTERNS = \[/.test(l));
@@ -94,16 +94,16 @@ if (violations.length) {
   console.error(`English/ASCII invariant FAILED: ${violations.length} unexpected non-ASCII character(s)`);
   for (const v of violations.slice(0, 40)) console.error(`  ${v.file}:${v.line}  ${describe(v.char)}  ${v.snippet}`);
   if (violations.length > 40) console.error(`  ... and ${violations.length - 40} more`);
-  console.error("\nAllowed: CJK inside SENSITIVE_PATTERNS (lib/index.js, functional), and Han plus CJK punctuation in the one localized document README.zh-CN.md.");
+  console.error("\nAllowed: CJK inside SENSITIVE_PATTERNS (lib/objects.js, functional), and Han plus CJK punctuation in the one localized document README.zh-CN.md.");
   console.error("Everything else must be plain ASCII English.");
   process.exit(1);
 }
 
 if (range === null) {
-  console.error("invariant check FAILED: could not locate the SENSITIVE_PATTERNS block in lib/index.js");
+  console.error("invariant check FAILED: could not locate the SENSITIVE_PATTERNS block in lib/objects.js");
   process.exit(1);
 }
 
 console.log(`English/ASCII invariant OK - ${scanned} file(s) scanned, no unexpected non-ASCII.`);
-console.log(`Allowed exception 1: ${allowed} CJK character(s) inside SENSITIVE_PATTERNS (lib/index.js lines ${range.start}-${range.end}).`);
+console.log(`Allowed exception 1: ${allowed} CJK character(s) inside SENSITIVE_PATTERNS (lib/objects.js lines ${range.start}-${range.end}).`);
 console.log(`Allowed exception 2: ${localized} Han/CJK-punctuation character(s) in README.zh-CN.md (the one localized document).`);
