@@ -79,13 +79,14 @@ if (spawnCalls !== argvish) problems.push(`lib/: ${spawnCalls} spawn call(s) but
 notes.push(`spawns: ${spawnCalls} call(s) across ${libFiles.length} module(s), string-argv: ${spawnStringArg.length}`);
 
 // --- 3. platform branches must have a counterpart --------------------------------------------
-const winGuards = [...src.matchAll(/process\.platform\s*===\s*"win32"/g)].length;
-const posixGuards = [...src.matchAll(/process\.platform\s*!==\s*"win32"/g)].length +
-  [...src.matchAll(/\?\s*"dialog\.ps1"\s*:\s*"dialog\.sh"/g)].length;
-if (winGuards === 0) problems.push("lib/index.js: no win32 guard at all - Windows specifics must be guarded");
-if (posixGuards === 0) problems.push("lib/index.js: no non-Windows counterpart found - the Windows branch needs a POSIX path");
+// The dialog hosts and their platform guards live in lib/report.js now, so this reads all of lib/.
+const winGuards = [...lib.matchAll(/process\.platform\s*===\s*"win32"/g)].length;
+const posixGuards = [...lib.matchAll(/process\.platform\s*!==\s*"win32"/g)].length +
+  [...lib.matchAll(/\?\s*"dialog\.ps1"\s*:\s*"dialog\.sh"/g)].length;
+if (winGuards === 0) problems.push("lib/: no win32 guard at all - Windows specifics must be guarded");
+if (posixGuards === 0) problems.push("lib/: no non-Windows counterpart found - the Windows branch needs a POSIX path");
 for (const fn of ["windowsReportDialogScript", "posixReportDialogScript"]) {
-  if (!new RegExp(`function ${fn}\\(`).test(src)) problems.push(`lib/index.js: ${fn} is missing - both dialog hosts must exist`);
+  if (!new RegExp(`function ${fn}\\(`).test(lib)) problems.push(`lib/: ${fn} is missing - both dialog hosts must exist`);
 }
 // The Windows-only console code-page probe must never be reached on other platforms. Only CALL sites
 // count: the function's own definition matches the same shape.
@@ -99,33 +100,36 @@ for (const m of syncCalls) {
 notes.push(`platform guards: ${winGuards} win32, ${posixGuards} POSIX counterpart(s), ${syncCalls.length} guarded win32-only probe call(s)`);
 
 // --- 4. temp files through os.tmpdir(), not a hardcoded path ---------------------------------
-if (!/os\.tmpdir\(\)/.test(src)) problems.push("lib/index.js: temp files must be created under os.tmpdir()");
-if (/["'`]\/tmp\//.test(src) || /["'`][A-Za-z]:\\\\Temp/i.test(src)) {
-  problems.push("lib/index.js: a hardcoded temp path is used instead of os.tmpdir()");
+if (!/os\.tmpdir\(\)/.test(lib)) problems.push("lib/: temp files must be created under os.tmpdir()");
+if (/["'`]\/tmp\//.test(lib) || /["'`][A-Za-z]:\\\\Temp/i.test(lib)) {
+  problems.push("lib/: a hardcoded temp path is used instead of os.tmpdir()");
 }
 
 // --- 5. explicit encodings for text I/O ------------------------------------------------------
 // Judge each call by its whole LINE, so a binary read wrapped in zipReadEntry(...) is recognised as the
 // binary operation it is instead of being read as an unencoded text write. An explicit `null` encoding
 // counts as declaring binary on purpose, which is exactly what this rule asks a call to do.
-const ioLines = src.split("\n")
-  .map((line, i) => ({ line, no: i + 1 }))
-  .filter(({ line }) => /fs\.(readFileSync|writeFileSync)\(/.test(line));
+const ioLines = [];
+for (const f of libFiles) {
+  f.text.split("\n").forEach((line, i) => {
+    if (/fs\.(readFileSync|writeFileSync)\(/.test(line)) ioLines.push({ line, file: f.name, no: i + 1 });
+  });
+}
 const binaryOk = (line) => /utf8|hex|base64/.test(line)
   || /zipReadEntry|zipBuffer|Buffer\.|copyFileSync|buf\)|\.tar/.test(line)
   || /\b(readFileSync|writeFileSync)\([^)]*\bnull\b/.test(line);
 const unencoded = ioLines.filter(({ line }) => !binaryOk(line));
 if (unencoded.length) {
-  for (const { line, no } of unencoded) {
-    problems.push(`lib/index.js:${no}: text I/O without an explicit encoding and not recognisably binary (${line.trim().slice(0, 80)})`);
+  for (const { line, file, no } of unencoded) {
+    problems.push(`${file}:${no}: text I/O without an explicit encoding and not recognisably binary (${line.trim().slice(0, 80)})`);
   }
 }
-const ioTotal = [...src.matchAll(/fs\.(readFileSync|writeFileSync)\(/g)].length;
+const ioTotal = libFiles.reduce((n, f) => n + [...f.text.matchAll(/fs\.(readFileSync|writeFileSync)\(/g)].length, 0);
 notes.push(`text I/O: ${ioTotal} read/write call(s), ${unencoded.length} without an explicit encoding`);
 
 // --- 6. BOM policy stated on both sides ------------------------------------------------------
-if (!/\\uFEFF/.test(src)) problems.push("lib/index.js: the BOM policy for the manifest is missing (write with BOM, strip on read)");
-if (!/replace\(\/\^\\uFEFF\//.test(src)) problems.push("lib/index.js: nothing strips a BOM when reading text back");
+if (!/\\uFEFF/.test(lib)) problems.push("lib/: the BOM policy for the manifest is missing (write with BOM, strip on read)");
+if (!/replace\(\/\^\\uFEFF\//.test(lib)) problems.push("lib/: nothing strips a BOM when reading text back");
 
 // --- 7. PATH must be split with the platform separator ---------------------------------------
 // `\b` matters: PATHEXT is a semicolon-separated list by definition on Windows, so only PATH itself is
@@ -169,8 +173,10 @@ if (anchored < 3) problems.push(`lib/encoding.js: locale detection has only ${an
 notes.push(`locale detection: ${anchored} anchored language checks, ${badTargets.length} bare pattern(s), koi8 before ko: ${koi8At >= 0 && !bareKoAt.some((i) => i < koi8At)}`);
 
 // --- 9. the generated POSIX dialog must be a real sh script -----------------------------------
-const posixFn = src.slice(src.indexOf("function posixReportDialogScript"));
-if (!/#!/.test(posixFn.slice(0, 400))) problems.push("lib/index.js: the POSIX dialog script has no shebang");
+// The POSIX dialog host moved to lib/report.js with the rest of the delivery path.
+const reportSrc = (libFiles.find((f) => f.name === "lib/report.js") || { text: "" }).text;
+const posixFn = reportSrc.slice(reportSrc.indexOf("function posixReportDialogScript"));
+if (!/#!/.test(posixFn.slice(0, 400))) problems.push("lib/report.js: the POSIX dialog script has no shebang");
 
 // --- 10. no maintainer's disk layout baked into the shipped source ----------------------------
 // The built-in candidate seed has to work on a stranger's machine: a bare command name resolved from
