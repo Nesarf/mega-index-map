@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "lib", "index.js");
+const SIGS = path.join(ROOT, "lib", "signatures.js");
 const src = fs.readFileSync(SRC, "utf8");
 const problems = [];
 
@@ -135,7 +136,10 @@ else {
 // --- docs vs code --------------------------------------------------------------------------
 const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
 const skill = fs.readFileSync(path.join(ROOT, "skills", "mega-index", "SKILL.md"), "utf8");
-const sigCount = (src.match(/\{ sig: \[/g) || []).length;
+// The signature table lives in lib/signatures.js, split out of index.js. Counting it from src
+// reported 0 and the README was then accused of claiming a table that had merely moved - a
+// consistency check reading the wrong file is worse than none, because its finding is a lie.
+const sigCount = (fs.readFileSync(SIGS, "utf8").match(/\{ sig: \[/g) || []).length;
 for (const [label, doc] of [["README.md", readme], ["SKILL.md", skill]]) {
   const claimed = [...doc.matchAll(/\((\d+) signatures\)/g)].map((m) => Number(m[1]));
   if (claimed.length !== 1 || claimed[0] !== sigCount) problems.push(`${label}: claims ${claimed.join(",") || "no"} signatures, the table has ${sigCount}`);
