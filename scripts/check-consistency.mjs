@@ -15,11 +15,19 @@ const SIGS = path.join(ROOT, "lib", "signatures.js");
 const src = fs.readFileSync(SRC, "utf8");
 // The plugin is thirteen modules now. A parameter that index.js passes into a module reads as unread
 // if the proofread only looks at index.js, so the search for where a name is read covers all of lib/.
-const libText = fs.readdirSync(path.join(ROOT, "lib"))
-  .filter((n) => n.endsWith(".js"))
-  .sort()
-  .map((n) => fs.readFileSync(path.join(ROOT, "lib", n), "utf8"))
-  .join("\n");
+// The plugin is a directory of modules now, lib/tools/ included. A proofread that reads only index.js
+// cannot see a name defined there and used in a tool module, so it calls the definition dead.
+const libFiles = [];
+(function walk(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) walk(full);
+    else if (e.name.endsWith(".js")) {
+      libFiles.push({ name: path.relative(ROOT, full).replace(/\\/g, "/"), text: fs.readFileSync(full, "utf8") });
+    }
+  }
+})(path.join(ROOT, "lib"));
+const libText = libFiles.map((f) => f.text).join("\n");
 const problems = [];
 
 function matchFrom(s, openIdx) {
@@ -103,23 +111,27 @@ if (pkg.peerDependencies === undefined || pkg.peerDependencies["@deepseek-ai/dsh
 if (pkg.scripts === undefined || pkg.scripts.check === undefined || pkg.scripts.selfcheck === undefined) problems.push("package.json: the check/selfcheck scripts are missing");
 
 // --- declarations: dead or duplicated ------------------------------------------------------
+// Dead is a whole-tree question (a name may be defined in one module and read in another); duplicated is
+// a per-file one, because every tool module legitimately exports its own `create`.
 const declared = new Map();
-for (const m of src.matchAll(/^(?:async )?function ([A-Za-z_$][\w$]*)\s*\(/gm)) declared.set(m[1], "function");
-for (const m of src.matchAll(/^const ([A-Za-z_$][\w$]*)\s*=/gm)) declared.set(m[1], "const");
-const dead = [...declared.keys()].filter((n) => (src.match(new RegExp(`\\b${n}\\b`, "g")) || []).length <= 1);
+for (const m of libText.matchAll(/^(?:async )?function ([A-Za-z_$][\w$]*)\s*\(/gm)) declared.set(m[1], "function");
+for (const m of libText.matchAll(/^const ([A-Za-z_$][\w$]*)\s*=/gm)) declared.set(m[1], "const");
+const dead = [...declared.keys()].filter((n) => (libText.match(new RegExp(`\\b${n}\\b`, "g")) || []).length <= 1);
 if (dead.length) problems.push(`declared but never used: ${dead.join(", ")}`);
-const seen = new Set();
-for (const m of src.matchAll(/^(?:async )?function ([A-Za-z_$][\w$]*)\s*\(|^const ([A-Za-z_$][\w$]*)\s*=/gm)) {
-  const n = m[1] || m[2];
-  if (seen.has(n)) problems.push(`duplicate top-level declaration: ${n}`);
-  seen.add(n);
+for (const f of libFiles) {
+  const seen = new Set();
+  for (const m of f.text.matchAll(/^(?:async )?function ([A-Za-z_$][\w$]*)\s*\(|^const ([A-Za-z_$][\w$]*)\s*=/gm)) {
+    const n = m[1] || m[2];
+    if (seen.has(n)) problems.push(`duplicate top-level declaration in ${f.name}: ${n}`);
+    seen.add(n);
+  }
 }
 
 // --- tools: parameters are really read, ops lists agree ------------------------------------
 const tools = [];
-for (const m of src.matchAll(/name: "(library_[a-z_]+)",/g)) {
-  const open = src.lastIndexOf("{", m.index);
-  tools.push({ name: m[1], text: src.slice(open, matchFrom(src, open) + 1) });
+for (const m of libText.matchAll(/name: "(library_[a-z_]+)",/g)) {
+  const open = libText.lastIndexOf("{", m.index);
+  tools.push({ name: m[1], text: libText.slice(open, matchFrom(libText, open) + 1) });
 }
 for (const t of tools) {
   const pm = t.text.indexOf("parameters: {");
