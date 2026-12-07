@@ -690,6 +690,23 @@ try {
     try { fs.rmSync(shardHome, { recursive: true, force: true }); } catch {}
   }
 
+  // A barrel is a node in the graph, not a signpost. lib/map/index.js and lib/library.js exist only to
+  // re-export, and `export { x } from "./y.js"` was not read as a dependency at all - the graph saw who
+  // imports the barrel and never what it imports. Every blast radius that crossed one stopped at the
+  // barrel, and a goal whose files moved behind one came out unverified with nothing pointing at the
+  // cause. The fixture is three files written for exactly that shape.
+  const barrelRoot = path.join(home, "barrel-project");
+  fs.mkdirSync(path.join(barrelRoot, "lib"), { recursive: true });
+  fs.mkdirSync(path.join(barrelRoot, "design"), { recursive: true });
+  fs.writeFileSync(path.join(barrelRoot, "lib", "a.js"), "export const a = 1;\n", "utf8");
+  fs.writeFileSync(path.join(barrelRoot, "lib", "b.js"), 'export { a } from "./a.js";\n', "utf8");
+  fs.writeFileSync(path.join(barrelRoot, "lib", "c.js"), 'import { a } from "./b.js";\nconsole.log(a);\n', "utf8");
+  fs.writeFileSync(path.join(barrelRoot, "design", "PLAN.json"), JSON.stringify({ title: "barrel fixture", goals: [] }), "utf8");
+
+  const blast = await call("library_project", { op: "affects", root: barrelRoot, file: "lib/a.js" });
+  assert.equal(blast.changed, 2, "a re-export is a dependency: changing a.js reaches the barrel and then its importer");
+  assert.deepEqual(blast.files.slice().sort(), ["lib/b.js", "lib/c.js"], "and both of them are named in the blast radius");
+
   // A walk that stopped at its limit used to look exactly like a walk that finished: buildMap threw away the
   // return of walkFiles and every number in the answer came out unqualified. The fault is invisible on any
   // project a test would normally build - a small fixture never reaches 20,000 files - which is precisely why

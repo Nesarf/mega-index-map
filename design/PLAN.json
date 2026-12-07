@@ -1,7 +1,7 @@
 {
   "title": "mega-index-map: a Library an agent asks before it walks the disk",
   "languagePlan": {
-    "core": { "language": "js", "root": "lib/", "why": "The DSH host imports lib/index.js and nothing else, so the core is whatever stands behind that one file: the store, the maps, the twelve tools. The language is not a preference here - it is the grammar the host runs, and a build step between the repository and what gets loaded would be a requirement on every machine that installs this from a git dependency. The shape of the core is the argument against splitting it differently: lib/project-map.js carries the judgement and the wiring had to remain readable as one piece when a rating is questioned, which is why lib/index.js is the entry point rather than the whole of it." },
+    "core": { "language": "js", "root": "lib/", "why": "The DSH host imports lib/index.js and nothing else, so the core is whatever stands behind that one file: the store, the maps, the thirteen tools. The language is not a preference here - it is the grammar the host runs, and a build step between the repository and what gets loaded would be a requirement on every machine that installs this from a git dependency. The shape of the core is the argument against splitting it further: the judgement lives in lib/map/, one module per layer, and lib/index.js is the entry point rather than the whole of it." },
     "scaffold": { "language": "js", "root": "scripts/", "why": "scripts/ is the judge, not the judged: scripts/selfcheck.mjs runs the 312 checks over this tree, and scripts/check-portability.mjs reads the modules for the invariants that must hold everywhere. Same grammar as the core because those scripts read the structures the tools return - a reader moving from one side to the other should not have to switch grammar - and a separate root because a judge that lives inside the thing it judges stops being able to say no. It is a scripted judge rather than a compiled one for the reason the current band shows: the fault this file just recorded is rigour, and no compiler would have caught it." },
     "specialised": [],
     "rejected": [
@@ -18,12 +18,12 @@
         "why": "The same rejection as rust, and the measurement that decided it was made rather than assumed: the magic-number walk answers 108 signatures over a file's head bytes in under two seconds, which is the operation a second engine would have been written for. A second engine would add a build step, a binary per platform and a second copy of the format library to drift, to save time the tool is not spending."
       }
     ],
-    "note": "Declared 2026-12-06, after the question was settled rather than left implicit: the plugin is JavaScript end to end. lib/ is what the DSH host imports, so it has to run exactly as committed; scripts/ is the same language because those scripts read the same structures the twelve tools return, and a reader moving from one to the other should not have to switch grammar. This block can honestly say `specialised: []` - there is no assembly, no shader and no linker script here - and an empty list is the answer rather than an omission. What this declaration is for: assessProject holds it against the measured mix, so 'it is JavaScript because that is what was written' becomes a stated decision that a drift would contradict."
+    "note": "Declared 2026-12-06, after the question was settled rather than left implicit: the plugin is JavaScript end to end. lib/ is what the DSH host imports, so it has to run exactly as committed; scripts/ is the same language because those scripts read the same structures the thirteen tools return, and a reader moving from one to the other should not have to switch grammar. This block can honestly say `specialised: []` - there is no assembly, no shader and no linker script here - and an empty list is the answer rather than an omission. What this declaration is for: assessProject holds it against the measured mix, so 'it is JavaScript because that is what was written' becomes a stated decision that a drift would contradict."
   },
   "goals": [
     {
       "id": "library",
-      "title": "One plugin, twelve tools, all local: record, query and verify what a workspace has already found",
+      "title": "One plugin, thirteen tools, all local: record, query and verify what a workspace has already found",
       "scope": "release",
       "status": "active",
       "parent": null,
@@ -154,7 +154,7 @@
       "source": "README.md, Tools: library_project",
       "notes": "Language rules are data and include string-path loaders, so a source pulled in by loadUnit or by an import statement becomes an edge either way. A goal naming a test, a directory or a parent that is not there is reported in missing rather than smoothed over.",
       "touches": [
-        "lib/project-map.js"
+        "lib/map/build.js", "lib/map/inventory.js", "lib/map/plan.js"
       ],
       "verifiedBy": [
         "scripts/test-regressions.mjs"
@@ -245,7 +245,7 @@
       "source": "scripts/test-regressions.mjs names two affects checks and nothing else",
       "notes": "The gap was found while writing this repository own plan: library_project had two affects checks and nothing at all for op=map or op=plan, so this plugin reads every other project plan while nobody checked that it reads one correctly. Filled on 2026-11-17 in scripts/test-regressions.mjs, riding the fixture tree those affects checks already build (one more file, design/PLAN.json): a directory in touches expands to the files the graph knows under it, a healthy plan reports an empty missing list, each of the four broken-record kinds is reported (a touched path that is not there, a judge that is not there, a parent that is not there, an ordering edge that is not there), and op=map counts files and carries the plan network it found. The same round turned up something worth more than the checks themselves: test-regressions had never been part of npm run check, so when fed6c71 reclassified bootstrap faults it broke four assertions here and nothing said so until the suite was run by hand. It is the fifth step of check now, and those four assertions carry the new meaning - a file that opened but did not decode gets its marker and the pass completes, while the unopenable kind has no clean fixture on Windows, which is stated in a comment rather than quietly skipped.",
       "touches": [
-        "lib/project-map.js",
+        "lib/map/plan.js",
         "scripts/test-regressions.mjs"
       ],
       "verifiedBy": [
@@ -265,7 +265,7 @@
       "source": "templates/README.md",
       "notes": "readPlan now covers the five sections a project map is made of: structure (layout convention with entries that must exist), units and plan (the goal rows read two ways), status (summary, as-of and metrics), environment (tools, runtimes, borrowed pieces, carried through as written). A sections declaration says which of the five the file covers, and declaring a section without writing it is reported as missing rather than smoothed over. Old plans without a declaration are inferred: goals cover units and plan, each block covers its own section.",
       "touches": [
-        "lib/project-map.js",
+        "lib/map/plan.js",
         "templates/README.md",
         "scripts/test-regressions.mjs"
       ],
@@ -323,7 +323,7 @@
       "source": "templates/PLAN.languages.json",
       "notes": "op=map and op=plan report a verdict on the shape of a project - blank, thin, developing, tracked - with the facts that produced it, so a disagreement can be made against a fact rather than a mood. op=map also derives a language plan from the lines each language actually carries (files would let a hundred helpers outvote the core), names one compiled candidate only when a scripted core above 20k lines has a heavy directory under it, and checks every candidate against library_langs so it never recommends something this machine cannot build. The sixth block of a PLAN.json, languagePlan, records that decision as core/scaffold/specialised/rejected and is read through as written; op=map is what holds it against the disk. languagePlan is deliberately not one of the five sections: the five classify what a map is, this one records a decision.",
       "touches": [
-        "lib/project-map.js",
+        "lib/map/assess.js", "lib/map/langplan.js", "lib/map/rating.js",
         "lib/index.js",
         "templates/PLAN.languages.json",
         "templates/README.md",
@@ -346,7 +346,7 @@
       "source": "README.md",
       "notes": "Every reading carries a name of the form PROJECT INDEX-L<level>-<subject>: L1-<project>, L2-<workspace>, L3-DSH. Level 1 is the existing per-project map. Level 2 (op=workspace) lists the projects one workspace answers for - goal counts, file and byte counts, and the drift between what is declared and what is on disk. Level 3 (op=global) covers every workspace the host has run in, taking the list from the session store rather than from a hand-kept document, and reports the projects that belong to no workspace separately.",
       "touches": [
-        "lib/project-map.js",
+        "lib/map/levels.js", "lib/map/workspace.js", "lib/map/global.js",
         "lib/index.js",
         "README.md",
         "README.zh-CN.md",
@@ -368,7 +368,7 @@
       "source": "design/PLAN.json",
       "notes": "after declares which goal has to come first and status declares what is finished, so two shapes make both claims impossible at once: an ordering cycle, where neither of two goals can be first, and a goal marked done while the one it waited for is not. Neither is settled by a path on disk, so both are reported under conflicts - beside missing (a named path is gone) and unverified (a path is there and does not do the job), and deliberately not merged with either. The evidence is the file's own sentences, so a reader who sees a conflict has to change the plan while the other two ask for a change to the code. A goal that is blocked or active counts as not done. Measured on six plans on this machine 2026-12-06: zero conflicts, and a fixture carrying a ring and an out-of-order pair reports both.",
       "touches": [
-        "lib/project-map.js",
+        "lib/map/plan.js",
         "scripts/test-regressions.mjs"
       ],
       "verifiedBy": [
@@ -407,7 +407,7 @@
       "notes": "Level 1 has a 3D drawing of regions; levels 2 and 3 ask a different question - which projects does this workspace answer for, and which workspaces does this host have - so they get a page of cards instead. Each card carries the numbers that decide where an hour goes: files and bytes, a bar of goal states, whether the level-1 index and the overview are complete, and how many broken records the plan has. A drift section lists what the record and the disk disagree about rather than repairing it. Level 3 also reports when a workspace path is a link to another one, because that makes the same projects appear twice - measured on this machine 2026-12-06: E:/DSH is a junction to D:/DSH and E:/~Sayori~Sleeping~ to D:/~Sayori~Sleeping~, which put ten duplicate project rows into a listing of twenty-four. Measured: level 2 over this workspace plus two declared projects read 2 projects, 365 files, 88 goals; level 3 read 30 projects, 14410 files, 138 goals. Both pages are judged by scripts/check-viz.mjs from a two-project fixture: one card per project, a heading per group, the group that carries projects no workspace claims, and the notice on a page that has nothing declared.",
       "touches": [
         "scripts/map-level.mjs",
-        "lib/project-map.js"
+        "lib/map/workspace.js", "lib/map/global.js"
       ],
       "verifiedBy": [
         "scripts/check-viz.mjs"
@@ -516,10 +516,10 @@
       "after": [
         "project"
       ],
-      "source": "lib/project-map.js",
+      "source": "lib/map/build.js",
       "notes": "A partial map used to look exactly like a complete one, in three separate ways, and all three were the same fault: the walk knew it had not seen everything and said nothing. The limit stopped the walk at 20,000 files and buildMap discarded the fact, so `files` read as a census when it was a sample - invisible on any repository small enough to be a test fixture. A Windows junction answers isDirectory() false AND isFile() false, so a linked subtree was dropped in silence; measured on this machine, nine junctions at a drive root answer both false, and a project whose subprojects are links reads as an almost empty repository. And languagePlan was judged twice from two different measures, so one answer could carry both 'agree, both say c' and a drift sentence about the same declaration. Now everything the map could not see is carried: `truncated` with the limit that stopped it and the verdict leading with the word sample, `links` with the relative paths it declined to enter (following one would make a map of one project a map of two), `brokenLinks` counted apart from those because a subtree left outside and a target that is gone need different answers, and one judgement about the declared core instead of two that could disagree. The regression suite pins each shape: twelve files under a limit of five, a tmpdir project with a junction to a sibling tree of three files (files stays 3, links is 1, and the linked files stay out of the totals), and a plan declaring rust over a JavaScript fixture that must read drift in both the field and the sentence.",
       "touches": [
-        "lib/project-map.js",
+        "lib/map/build.js",
         "scripts/test-regressions.mjs"
       ],
       "verifiedBy": [
@@ -572,10 +572,10 @@
       "status": "done",
       "parent": "library",
       "after": [],
-      "source": "lib/project-map.js",
+      "source": "lib/map/opb.js",
       "notes": "The overview is written once and read many times, so it goes stale without anyone noticing: this session grew the plan from twenty-one goals to twenty-nine and the page's Blueprints section still described the earlier shape. The first attempt at a freshness check compared file timestamps, and opbStatus still carries the note explaining why that was wrong - the overview lives inside the project it describes, so writing it moves the index's numbers and the index stays newer for ever. A prompt that is always true is not a prompt. What converges is a fingerprint of the plan's shape: sorted goal ids and a count, hashed to sixteen hex characters, written into the page by renderOpbSkeleton and compared by opbStatus. It changes when a goal is added or removed and at no other time. Four states, each an answer rather than a silence: match, drift (the plan moved and nobody wrote the sentence), unrecorded (an older or hand-written page with no line to compare), and unknown (a caller that did not pass the plan asked only what is in the file). The tool reports and never repairs the line, because rewriting it without writing the sentences a new goal deserves is exactly the drift it exists to catch. The regression walks all four: a fresh page matches, a plan that grew drifts with both fingerprints named, restoring the plan converges again, and a page with the line removed reads unrecorded. This project's own OPB.md carries the line now, so the check is not a feature nobody uses.",
       "touches": [
-        "lib/project-map.js",
+        "lib/map/opb.js",
         "lib/index.js",
         "scripts/test-regressions.mjs",
         "OPB.md"
@@ -657,7 +657,7 @@
       "title": "design/PLAN.json is hand-kept: edit one literal slice, never reserialise",
       "where": [
         "design/PLAN.json",
-        "lib/project-map.js"
+        "lib/map/plan.js"
       ],
       "note": "Measured 2026-11-28: plain LF, 351 lines, no CR. Parsing and writing it back with JSON.stringify reformats the entire document, so the diff stops being the change. Edit it with a script that replaces one literal slice and asserts the anchor matched exactly once. It is also ASCII-only: check-ascii treats this file as shipped text, and no localized copy exists for it."
     },
@@ -683,7 +683,7 @@
       "id": "index-three-levels",
       "title": "The index has three levels, and costs differently at each",
       "where": [
-        "lib/project-map.js",
+        "lib/map/levels.js", "lib/map/workspace.js", "lib/map/global.js",
         "lib/index.js",
         "tsconfig.json"
       ],
@@ -695,7 +695,7 @@
       "where": [
         "OPB.md",
         "design/PLAN.json",
-        "lib/project-map.js"
+        "lib/map/opb.js"
       ],
       "note": "Every field here is either measurable or intent. This file was going to retire: the measurable half - which files exist, which suite judges them, what state the code is in - belongs to the level-1 index, and the intent half belongs to OPB.md. Two of the three steps were done - the conventions moved into the overview's own section, and the index was extended until it held a goal's files, its judges, its ordering and its statuses - and then the third step was measured rather than assumed, and it does not hold. The index completeness gate requires a goal network, and which files belong to one piece of work, and in what order two pieces come, is a decision a person wrote down rather than anything a walk can derive. Delete this file and the index keeps every file, every line and every edge, and stops knowing why any of it exists. So the split stays and this file stays with it, and the overview says which field lives where rather than promising the file will go away."
     },
@@ -703,7 +703,7 @@
       "id": "three-lists",
       "title": "Three kinds of broken record, three lists, and they are never merged",
       "where": [
-        "lib/project-map.js",
+        "lib/map/plan.js",
         "scripts/test-regressions.mjs"
       ],
       "note": "missing means a path the plan names is not there. unverified means a path is there and does not do what the plan says it does - a suite that cannot reach the goal it claims to judge. conflicts means the plan contradicts itself: an ordering cycle in after, or a goal marked done while the one it waited for is not. The first two ask for a change to the code and the third asks for a change to the plan, so merging them into one list would make the reader guess which kind of answer they have. A check with no exceptions is one a reader can predict, which is why the two known false positives in unverified - a suite that concatenates a dynamic import, and one that enumerates a directory with readdirSync - are reported rather than special-cased away."
@@ -712,7 +712,7 @@
       "id": "index-not-a-file",
       "title": "The index is not one of the files it counts",
       "where": [
-        "lib/project-map.js",
+        "lib/map/build.js",
         "scripts/test-regressions.mjs"
       ],
       "note": "PROJECT INDEX-L<level>-<subject>.json is skipped by all three walks - the dependency graph, the ledger and the size count - because it lives in the directory it describes. Counted, it would carry its own size, so every re-measurement would move the numbers even when nothing else did, and a repository would appear to gain a file the first time the tool ran in it. Measured on this repository 2026-12-06: 54 files with the rule, 55 without. The same fact is why the overview carries no freshness verdict: the page is inside the project too, so writing it changes the index that would be compared against it."
@@ -739,7 +739,7 @@
       "id": "index-states-what-it-saw",
       "title": "The index states what it saw about the plan and stops; it does not copy the plan",
       "where": [
-        "lib/project-map.js",
+        "lib/map/plan.js",
         "scripts/map-viz.mjs",
         "scripts/test-regressions.mjs"
       ],
