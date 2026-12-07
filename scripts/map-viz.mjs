@@ -16,7 +16,7 @@
 
 import { writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, resolve, relative, join } from "node:path";
-import { buildMap, projectMap } from "../lib/project-map.js";
+import { buildMap, projectMap } from "../lib/map/index.js";
 
 function arg(flag, fallback) {
   const i = process.argv.indexOf(flag);

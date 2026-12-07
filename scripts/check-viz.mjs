@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { projectMap } from "../lib/project-map.js";
+import { projectMap } from "../lib/map/index.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "mega-viz-check-"));

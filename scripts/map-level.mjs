@@ -20,7 +20,7 @@
 
 import { writeFileSync, mkdirSync, readdirSync, existsSync } from "node:fs";
 import { dirname, resolve, join, basename, relative } from "node:path";
-import { decodeWorkspaceName, globalMap, opbStatus, piStatus, workspaceMap } from "../lib/project-map.js";
+import { decodeWorkspaceName, globalMap, opbStatus, piStatus, workspaceMap } from "../lib/map/index.js";
 
 function arg(flag, fallback) {
   const i = process.argv.indexOf(flag);
