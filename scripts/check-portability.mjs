@@ -55,6 +55,11 @@ notes.push(`line endings: ${crlf} CR byte(s) in shipped text`);
 
 // --- 2. spawn safety: argv arrays or a variable, never a shell string ------------------------
 const src = fs.readFileSync(SRC, "utf8");
+// The declared-value helpers moved into lib/paths.js when index.js was split, so "does this function
+// exist" has to ask both files. The structural checks below still read index.js alone, because what they
+// guard - spawn wiring, win32 branches, temp paths - is the wiring that lives there.
+const pathsSrc = fs.readFileSync(path.join(ROOT, "lib", "paths.js"), "utf8");
+const declaredSrc = src + "\n" + pathsSrc;
 if (/shell:\s*true/.test(src)) problems.push("lib/index.js: a spawn with shell:true - commands must be argv arrays, not shell strings");
 // A spawn is unsafe when its second argument is a string literal (a command line to parse) rather than
 // an array literal or a variable holding argv.
@@ -194,8 +199,8 @@ for (const p of literalDrive) {
 }
 const declaredRefs = seedLocations.filter((v) => /%[A-Za-z_]|[$]/.test(v)).length;
 if (declaredRefs < 5) problems.push(`lib/index.js: only ${declaredRefs} declared value(s) in the seed - the OS and the toolchains publish their own locations, so use them`);
-if (!/function expandDeclared\(/.test(src)) problems.push("lib/index.js: declared values are not expanded anywhere - the seed cannot speak in its owner's words");
-if (!/function pickNewest\(/.test(src)) problems.push("lib/index.js: no newest-build derivation - a version-rotating location would have to be written down");
+if (!/function expandDeclared\(/.test(declaredSrc)) problems.push("lib/paths.js: declared values are not expanded anywhere - the seed cannot speak in its owner's words");
+if (!/function pickNewest\(/.test(declaredSrc)) problems.push("lib/paths.js: no newest-build derivation - a version-rotating location would have to be written down");
 // The identity of a tool is read from its own image, statically: no spawn, no shell, no execution.
 const identityFn = src.slice(src.indexOf("function declaredIdentity("), src.indexOf("// ---------- Local tool/env candidate pack"));
 if (/\bspawn|child_process|\bexecSync|execFile/.test(identityFn)) {
