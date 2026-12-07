@@ -1,8 +1,8 @@
 {
   "title": "mega-index-map: a Library an agent asks before it walks the disk",
   "languagePlan": {
-    "core": { "language": "js", "root": "lib/" },
-    "scaffold": { "language": "js", "root": "scripts/" },
+    "core": { "language": "js", "root": "lib/", "why": "The DSH host imports lib/index.js and nothing else, so the core is whatever stands behind that one file: the store, the maps, the twelve tools. The language is not a preference here - it is the grammar the host runs, and a build step between the repository and what gets loaded would be a requirement on every machine that installs this from a git dependency. The shape of the core is the argument against splitting it differently: lib/project-map.js carries the judgement and the wiring had to remain readable as one piece when a rating is questioned, which is why lib/index.js is the entry point rather than the whole of it." },
+    "scaffold": { "language": "js", "root": "scripts/", "why": "scripts/ is the judge, not the judged: scripts/selfcheck.mjs runs the 312 checks over this tree, and scripts/check-portability.mjs reads the modules for the invariants that must hold everywhere. Same grammar as the core because those scripts read the structures the tools return - a reader moving from one side to the other should not have to switch grammar - and a separate root because a judge that lives inside the thing it judges stops being able to say no. It is a scripted judge rather than a compiled one for the reason the current band shows: the fault this file just recorded is rigour, and no compiler would have caught it." },
     "specialised": [],
     "rejected": [
       {
