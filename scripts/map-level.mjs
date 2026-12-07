@@ -107,6 +107,9 @@ function cardFromLevel2(project) {
     hasPlan: Boolean(project.hasPlan),
     conventions: plan.conventions || 0,
     broken: Array.isArray(project.missing) ? project.missing.length : null,
+    // The five-band rating, present only under --deep: it is the one card field that needs the full
+    // reading, and a card that displayed a band it had not measured would be worse than no field.
+    rating: project.rating ? { band: project.rating.band, score: project.rating.score } : null,
     ...artifacts(project.root),
   };
 }
@@ -127,6 +130,7 @@ function cardFromLevel3(project) {
     hasPlan: Boolean(project.goals || (project.plan && project.plan.present)),
     conventions: 0,
     broken: null,
+    rating: project.rating ? { band: project.rating.band, score: project.rating.score } : null,
     ...artifacts(root),
   };
 }
